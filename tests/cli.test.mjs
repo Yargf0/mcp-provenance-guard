@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +74,20 @@ test('CLI loads a healthy --taint-store and fails closed on corruption', t => {
   assertDecision(cli(args), 0, 'allow', 'ALLOW');
   writeFileSync(path, '{');
   assertDecision(cli(args), 3, 'deny', 'TAINT_UNAVAILABLE');
+});
+
+test('CLI resolves a relative --taint-store against the working directory', t => {
+  const path = fixture(t, JSON.stringify({ version: 1, files: [] }));
+  const args = ['--config', config, '--taint-store', './' + relative(fileURLToPath(root), path)];
+  assertDecision(cli(args), 0, 'allow', 'ALLOW');
+  writeFileSync(path, '{');
+  assertDecision(cli(args), 3, 'deny', 'TAINT_UNAVAILABLE');
+});
+
+test('CLI rejects a network --taint-store as invalid input', () => {
+  for (const path of ['//fixture.invalid/share/taint.json', String.raw`\\?\UNC\fixture.invalid\share\taint.json`]) {
+    assertInputError(cli(['--config', config, '--taint-store', path]), 'INVALID_ARGUMENTS');
+  }
 });
 
 test('CLI reports malformed call JSON and invalid envelopes on stderr', () => {

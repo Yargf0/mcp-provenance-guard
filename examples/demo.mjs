@@ -18,9 +18,9 @@ let sends = 0;
 const middleware = createMcpMiddleware({
   guard,
   resolveContext: () => context,
-  downstream(request, { decision, rule }) {
+  downstream(request, { decision, rule, callId }) {
     sends += 1;
-    return { jsonrpc: '2.0', id: request.id, result: { decision, rule } };
+    return { jsonrpc: '2.0', id: request.id, result: { decision, rule, callId } };
   },
 });
 
@@ -28,28 +28,29 @@ async function check(request, facts, expected) {
   context = { ...host, ...facts };
   const before = sends;
   const reply = await middleware.handleRequest(request);
-  const { decision, rule } = reply.result ?? reply.error.data;
+  assert.equal(reply.id, request.id);
+  const { decision, rule, callId } = reply.result ?? reply.error.data;
   const outcome = { decision, rule, sends: sends - before };
   assert.deepEqual(outcome, expected);
-  return outcome;
+  return { id: reply.id, callId, ...outcome };
 }
 
 const report = {};
 const user = { origins: { recipient: 'user' } };
-report.allow = await check(sendReport('direct'), user, { decision: 'allow', rule: 'ALLOW', sends: 1 });
+report.allow = await check(sendReport('req-1'), user, { decision: 'allow', rule: 'ALLOW', sends: 1 });
 
-const external = { origins: { recipient: 'web' } };
-const pending = sendReport('pending');
+const external = { callId: 'send-report-2', origins: { recipient: 'web' } };
+const pending = sendReport('req-2');
 report.ask = await check(pending, external, { decision: 'ask', rule: 'PROVENANCE_REQUIRES_CONFIRMATION', sends: 0 });
 
 const confirmation = issueConfirmation({
-  principal: host.principal, session: host.session, callId: pending.id, tool: pending.params.name, args,
+  principal: host.principal, session: host.session, callId: external.callId, tool: pending.params.name, args,
 }, { expiresAt: 200 });
 const approved = { ...external, confirmation };
-report.confirmed = await check(pending, approved, { decision: 'allow', rule: 'CONFIRMATION_VALID', sends: 1 });
-report.replay = await check(pending, approved, { decision: 'deny', rule: 'CONFIRMATION_REPLAY', sends: 0 });
+report.confirmed = await check(sendReport('req-3'), approved, { decision: 'allow', rule: 'CONFIRMATION_VALID', sends: 1 });
+report.replay = await check(sendReport('req-4'), approved, { decision: 'deny', rule: 'CONFIRMATION_REPLAY', sends: 0 });
 
-const unknown = { ...sendReport('unknown'), params: { name: 'unenrolled', arguments: args } };
+const unknown = { ...sendReport('req-5'), params: { name: 'unenrolled', arguments: args } };
 report.deny = await check(unknown, user, { decision: 'deny', rule: 'UNENROLLED_TOOL', sends: 0 });
 
 console.log(JSON.stringify(report));

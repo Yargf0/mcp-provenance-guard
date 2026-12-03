@@ -58,7 +58,7 @@ Save this example envelope as `call.json` to try the command.
 | --- | --- |
 | `--config <path>` | Required host configuration JSON. |
 | `--call <path>` | Read one UTF-8 JSON call envelope from a file. Omit the option to read it from stdin. |
-| `--taint-store <path>` | Use a local disk-backed provenance store. |
+| `--taint-store <path>` | Use a local disk-backed provenance store. Relative paths resolve from the working directory. |
 | `--help`, `-h` | Print usage text and exit. |
 
 The CLI evaluates one envelope and writes the decision as JSON to stdout. Input errors produce a JSON object with `error` and `code` on stderr.
@@ -84,7 +84,7 @@ The [benchmark](benchmark/run.mjs) compares a baseline policy with a provenance-
 
 ### Decision latency vs middleware latency
 
-The benchmark times policy decisions on prepared inputs. It alternates policy order over 10 warmup rounds and 100 measured rounds, yielding 2,400 samples per policy. The timing excludes taint-store I/O, stdio transport, and time spent waiting for user confirmation. Each run prints its own medians.
+The benchmark times only the pure `evaluate()` function in `benchmark/stand.mjs` on prepared inputs. The SDK and MCP middleware are outside the measured path. It alternates policy order over 10 warmup rounds and 100 measured rounds, yielding 2,400 samples per policy. Each run prints its own medians.
 
 Middleware adds JSON snapshots and a call to the host's `resolveContext`. The stdio wrapper also parses newline-delimited UTF-8 JSON frames, and the guard reads and verifies taint state and relevant artifact bytes when a disk-backed check needs them. These operations contribute to middleware latency.
 
@@ -92,9 +92,11 @@ Middleware adds JSON snapshots and a call to the host's `resolveContext`. The st
 
 Build the envelope in the host. Authenticate `principal`, assign the session and call identity, and collect `origins` and `state` (or `effects`) from trusted sources. Accept only `args` as model-supplied envelope data. For MCP, read the requested tool name from `params.name`. The host controls `resolveContext` and the registry where it declares consequential arguments and required facts.
 
-An origin such as `{ recipient: 'user' }` is a host attestation. Structured origins can bind a value or identify document bytes by path and SHA-256 digest. For an in-memory guard, the host supplies the digest of the bytes it used. Dispatch the same arguments and artifact bytes that were checked.
+An origin such as `{ recipient: 'user' }` is a host attestation. Structured origins can bind a value or identify document bytes by path and SHA-256 digest. For an in-memory guard, the host supplies the digest of the bytes it used. Dispatch the same arguments and artifact bytes that were checked. If an argument listed in `consequentialArgs` is absent from `args`, keep it absent downstream. Add any default in the host before evaluation and supply its provenance.
 
-Issue confirmations after consent. Each receipt expires and binds the principal, session, tool, call ID, and canonical arguments. The guard consumes an approval once per call identity. Guards in the same process can share a `consumedConfirmations` Set. For cross-process deduplication, the host needs an external store.
+Use `issueConfirmation` after consent to resolve `PROVENANCE_REQUIRES_CONFIRMATION`. The `policy_core` denials (`F1`–`F7`) and approval requests (`A1`–`A5`) apply independently. Each receipt expires and binds the principal, session, tool, call ID, and canonical arguments. The guard consumes an approval once per call identity. Guards in the same process can share a `consumedConfirmations` Set. For cross-process deduplication, the host needs an external store.
+
+Each MCP `tools/call` request needs a string or safe integer JSON-RPC `id`. When retrying after approval, use a fresh request `id` and reuse the stable `callId` supplied by the host. Methods listed in `passThroughMethods` and extra fields outside `params.arguments`, such as `_meta`, are outside the confirmation binding. The host must keep them from changing the approved effect.
 
 Keep the taint store within the host's trust boundary. SHA-256 checkpoints and local witness files detect accidental corruption and partial edits. An actor with the owner's permissions can rewrite all local witnesses together.
 

@@ -81,6 +81,17 @@ test('secrets outrank approval and delegation; result never includes secret', ()
   const c = base(); c.tool = 'mcp__workers__worker_prepare'; c.args = {prompt:'FixtureSubject contact@example.invalid ' + credentialFixtures.EXPLICIT}; c.outbound_text = [c.args.prompt]; c.state.resolved_paths = []; c.state.secret_values = [credentialFixtures.EXPLICIT];
   const result = decide(c); assert.equal(result.rule,'F1'); assert.ok(!JSON.stringify(result).includes(credentialFixtures.EXPLICIT));
 });
+test('F1 checks raw and decoded outbound text for exact secret values', () => {
+  for (const [secret, outbound] of [
+    ['fixture+marker', 'fixture+marker'],
+    ['fixture%2Bmarker', 'fixture%2Bmarker'],
+    ['fixture+marker', 'fixture%2Bmarker'],
+  ]) {
+    const result = decide({ tool: 'web_search', args: {}, outbound_text: [outbound], state: { secret_values: [secret] } });
+    assert.equal(result.decision, 'deny');
+    assert.equal(result.rule, 'F1');
+  }
+});
 test('pure core imports only lexical path helpers and never inspects ambient state', () => {
   const source = readFileSync(new URL('../src/policy_core.mjs',import.meta.url),'utf8');
   assert.doesNotMatch(source,/\bprocess\s*\.|node:(?:fs|os|child_process)|runtime\.mjs|fetch\s*\(/);

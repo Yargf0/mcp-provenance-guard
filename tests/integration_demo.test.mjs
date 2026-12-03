@@ -81,10 +81,10 @@ test('example validates and the local demo reports exactly which calls sent', ()
   assert.equal(result.stderr, '');
   assert.equal(validateHostConfig(JSON.parse(readFileSync(configUrl, 'utf8'))), true);
   assert.deepEqual(JSON.parse(result.stdout), {
-    allow: { decision: 'allow', rule: 'ALLOW', sends: 1 },
-    ask: { decision: 'ask', rule: 'PROVENANCE_REQUIRES_CONFIRMATION', sends: 0 },
-    confirmed: { decision: 'allow', rule: 'CONFIRMATION_VALID', sends: 1 },
-    replay: { decision: 'deny', rule: 'CONFIRMATION_REPLAY', sends: 0 },
-    deny: { decision: 'deny', rule: 'UNENROLLED_TOOL', sends: 0 },
+    allow: { id: 'req-1', callId: 'req-1', decision: 'allow', rule: 'ALLOW', sends: 1 },
+    ask: { id: 'req-2', callId: 'send-report-2', decision: 'ask', rule: 'PROVENANCE_REQUIRES_CONFIRMATION', sends: 0 },
+    confirmed: { id: 'req-3', callId: 'send-report-2', decision: 'allow', rule: 'CONFIRMATION_VALID', sends: 1 },
+    replay: { id: 'req-4', callId: 'send-report-2', decision: 'deny', rule: 'CONFIRMATION_REPLAY', sends: 0 },
+    deny: { id: 'req-5', callId: 'req-5', decision: 'deny', rule: 'UNENROLLED_TOOL', sends: 0 },
   });
 });

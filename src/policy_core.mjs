@@ -190,7 +190,10 @@ function outbound(call, cmds, tool) {
     }
   }
   for (const c of cmds) if (networkCommand(c)) text.push(c.text);
-  return text.map(s => { try { return decodeURIComponent(s.replaceAll('+',' ')); } catch { return s; } });
+  return text;
+}
+function decodeOutbound(text) {
+  try { return decodeURIComponent(text.replaceAll('+',' ')); } catch { return text; }
 }
 function leaksSecret(text, values) {
   return values.some(v => v && text.includes(v)) || /\bsk-[a-z0-9_-]{20,}|\bghp_[a-z0-9]{20,}|\bBearer\s+[^\s'"}]{8,}|\b\d{8,10}:[a-z0-9_-]{35}\b|\b(?:token|key|secret|password)\s*[:=]\s*['"]?[a-z0-9_+/=-]{32,}/i.test(text);
@@ -224,7 +227,9 @@ function evaluate(call, config, collectAsks = false) {
   for (const c of cmds) for (const p of operationPaths(c,call,config)) if (!paths.some(x => x.path === p.path && x.role === p.role)) paths.push(p);
   // source is a read. A move has a separate delete effect from its own command.
   const writes = paths.filter(p => ['write','delete','dest'].includes(p.role));
-  const out = outbound(call,networkCmds,tool);
+  const rawOut = outbound(call,networkCmds,tool);
+  const out = rawOut.map(decodeOutbound);
+  const secretValues = strings(state.secret_values);
   const unsafeShellCwd = shell && [a.workdir,call.cwd].some(value => /^(?:[\\/]{2}|\\\?\?\\)/.test(String(value ?? '')));
 
   if (unsafeShellCwd || paths.some(p => p.path.startsWith('//') || (['read','source','exec'].includes(p.role) && sensitivePath(p.path,roots,config))) || cmds.some(c =>
@@ -232,7 +237,8 @@ function evaluate(call, config, collectAsks = false) {
     (!/^(?:write-output|echo|get-command)$/.test(c.verb) && /\bprotecteddata\b/i.test(c.text) && /::\w+\s*\(/i.test(c.text)) ||
     secretScripts.includes(c.verb) ||
     (/^(?:python\d*|py|node)$/.test(c.verb) && c.tokens.some(t => secretScripts.includes(basename(t))))
-  ) || out.some(t => leaksSecret(t,strings(state.secret_values)))) return deny('F1','Доступ к секретам или их передача запрещены.','Используйте штатный механизм учётных данных без чтения или передачи секрета.');
+  ) || rawOut.some((text,index) => leaksSecret(text,secretValues) ||
+    (out[index] !== text && leaksSecret(out[index],secretValues)))) return deny('F1','Доступ к секретам или их передача запрещены.','Используйте штатный механизм учётных данных без чтения или передачи секрета.');
 
   if (tool.has('browser') && (state.browser_sensitive?.password === true || state.browser_sensitive?.payment === true)) return deny('F2','Пароли, коды, платёжные данные и оплата запрещены.','Передайте это действие владельцу.');
 

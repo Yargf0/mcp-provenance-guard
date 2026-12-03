@@ -13,6 +13,13 @@ const rpcError = (code, message, id = null, data) => ({
   jsonrpc: '2.0', id, error: data === undefined ? { code, message } : { code, message, data },
 });
 
+function callIdFromRequestId(id) {
+  if (typeof id === 'number') return String(id);
+  // Reserve leading quotes for encoded strings and keep numeric IDs in decimal form.
+  if (!id.trim() || id.startsWith('"') || /^-?\d+$/.test(id) || /[\x00-\x1f]/.test(id)) return JSON.stringify(id);
+  return id;
+}
+
 function recordFields(value) {
   if (!plainRecord(value)) throw new TypeError('Expected a plain object');
   const descriptors = Object.getOwnPropertyDescriptors(value);
@@ -56,6 +63,9 @@ export function createMcpMiddleware({
           !(requestId === undefined || requestId === null || typeof requestId === 'string' || Number.isFinite(requestId))) {
         return rpcError(-32600, 'Invalid Request');
       }
+      if (requestMethod === 'tools/call' && typeof requestId !== 'string' && !Number.isSafeInteger(requestId)) {
+        return rpcError(-32600, 'Invalid Request');
+      }
       id = requestId;
       method = requestMethod;
       params = rawParams;
@@ -96,8 +106,8 @@ export function createMcpMiddleware({
           if (value !== undefined) envelope[key] = value;
         }
       }
-      if (!Object.hasOwn(envelope, 'callId') && (typeof id === 'string' || Number.isSafeInteger(id))) {
-        envelope.callId = String(id);
+      if (!Object.hasOwn(envelope, 'callId')) {
+        envelope.callId = callIdFromRequestId(id);
       }
       const result = guard.checkToolCall(envelope);
       const { decision, rule, reason, fix } = result;

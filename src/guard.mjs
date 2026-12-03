@@ -118,7 +118,7 @@ function factPresent(state, fact) {
     if (!plain(value) || !Object.hasOwn(value, key)) return false;
     value = value[key];
   }
-  return value !== null && (typeof value !== 'string' || value.trim().length > 0);
+  return value !== null && value !== false && (typeof value !== 'string' || value.trim().length > 0);
 }
 
 function usableStore(state, session) {

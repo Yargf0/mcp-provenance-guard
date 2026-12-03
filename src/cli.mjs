@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createGuard } from './index.mjs';
+import { networkPath } from './path_guard.mjs';
 
 const usage = `Usage: mcp-provenance-guard --config <path> [--call <path>] [--taint-store <path>]
        mcp-provenance-guard --help | -h
@@ -67,9 +69,13 @@ export async function runCli(argv, { stdin, stdout, stderr }) {
       return 0;
     }
     if (!options.config) throw new InputError('MISSING_CONFIG', 'A path is required for --config.');
-    const taintStorePath = options['taint-store'];
-    if (options.call === '' || taintStorePath === '') {
+    const storePath = options['taint-store'];
+    if (options.call === '' || storePath === '') {
       throw new InputError('INVALID_ARGUMENTS', 'Paths for --call and --taint-store must be nonempty.');
+    }
+    const taintStorePath = storePath === undefined || networkPath(storePath) ? storePath : resolve(storePath);
+    if (taintStorePath !== undefined && networkPath(taintStorePath)) {
+      throw new InputError('INVALID_ARGUMENTS', '--taint-store must use a local path.');
     }
 
     const config = await readJson(() => readFile(options.config), '--config file');

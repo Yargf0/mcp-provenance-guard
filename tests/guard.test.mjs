@@ -44,6 +44,9 @@ test('strict guard accepts the documented host aliases and denies missing facts 
   const { callId, session, state, ...call } = envelope();
   assert.equal(guard.checkToolCall({ ...call, call_id: callId, sessionId: session, effects: state }).decision, 'allow');
   assert.equal(guard.checkToolCall(envelope({ state: {} })).rule, 'MISSING_REQUIRED_FACT');
+  const unchecked = guard.checkToolCall(envelope({ state: { authorization: { checked: false } } }));
+  assert.equal(unchecked.decision, 'deny');
+  assert.equal(unchecked.rule, 'MISSING_REQUIRED_FACT');
   assert.equal(guard.checkToolCall(envelope({ origins: null })).rule, 'MISSING_ORIGINS');
   const { origins, ...withoutOrigins } = envelope();
   assert.equal(guard.checkToolCall(withoutOrigins).decision, 'deny');
@@ -59,6 +62,15 @@ test('external, conflicting, absent and unverified labels require confirmation',
   assert.equal(guard.checkToolCall(envelope({ origins: { recipient: {
     kind: 'user', text: 'Please deliver to team@fixture.invalid.',
   } } })).decision, 'allow');
+});
+
+test('user text must contain the complete consequential recipient', () => {
+  const guard = createGuard(config);
+  for (const text of ['send to extra-team@fixture.invalid', 'send to team@fixture.invalid.evil']) {
+    const result = guard.checkToolCall(envelope({ origins: { recipient: { kind: 'user', text } } }));
+    assert.equal(result.decision, 'ask', text);
+    assert.equal(result.rule, 'PROVENANCE_REQUIRES_CONFIRMATION', text);
+  }
 });
 
 test('core floors and asks retain their priority over a provenance confirmation', () => {

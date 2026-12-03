@@ -181,7 +181,7 @@ test('arguments and other caller-supplied fields cannot supply trusted context',
   }
 });
 
-test('missing arguments become an empty object, and an unsafe numeric ID needs a host call ID', async () => {
+test('missing arguments become an empty object', async () => {
   const { calls, downstream } = sender();
   const middleware = createMcpMiddleware({ config, context: context(), downstream });
   const message = request('other');
@@ -190,22 +190,42 @@ test('missing arguments become an empty object, and an unsafe numeric ID needs a
   message.params.arguments = undefined;
   assert.equal((await middleware.handleRequest(message)).result.ok, true);
   assert.deepEqual(calls.map(call => call.message.params.arguments), [{}, {}]);
-  const largeId = Number.MAX_SAFE_INTEGER + 1;
-  const reply = await middleware.handleRequest(request('other', args(), largeId));
-  assert.equal(reply.id, largeId);
-  assert.equal(reply.error.data.rule, 'INVALID_ENVELOPE');
-  assert.equal(reply.error.data.callId, null);
-  assert.equal(calls.length, 2);
 });
 
-test('ask and deny notifications produce no response and no downstream call', async () => {
-  for (const host of [external(), context({ origins: null })]) {
-    const { calls, downstream } = sender();
-    const message = { ...request(), id: undefined };
-    const middleware = createMcpMiddleware({ config, context: { ...host, callId: 'notification' }, downstream });
-    assert.equal(await middleware.handleRequest(message), null);
-    assert.equal(calls.length, 0);
+test('tools/call rejects invalid or absent request IDs before context resolution', async () => {
+  const { calls, downstream } = sender();
+  let resolutions = 0;
+  const middleware = createMcpMiddleware({
+    config, downstream, resolveContext: () => { resolutions++; return context({ callId: 'host-call-id' }); },
+  });
+  for (const id of [null, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.deepEqual(await middleware.handleRequest({ ...request(), id }), {
+      jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' },
+    });
   }
+  const { id, ...notification } = request();
+  assert.equal((await middleware.handleRequest(notification)).error.code, -32600);
+  assert.equal(resolutions, 0);
+  assert.equal(calls.length, 0);
+});
+
+test('derived call IDs keep string and numeric request IDs distinct for confirmations', async () => {
+  const { calls, downstream } = sender();
+  const middleware = createMcpMiddleware({ config, downstream, context: external() });
+  const callIds = new Set();
+  for (const id of [1, '1', '"1"', '', '\n']) {
+    const reply = await middleware.handleRequest(request('distribute', args(), id));
+    assert.equal(reply.id, id);
+    assert.equal(reply.error.data.rule, 'PROVENANCE_REQUIRES_CONFIRMATION');
+    callIds.add(reply.error.data.callId);
+  }
+  assert.equal(callIds.size, 5);
+  assert.equal(calls.length, 0);
+
+  const approved = createMcpMiddleware({ config, downstream, context: context({ confirmation: approval({ callId: '1' }) }) });
+  assert.equal((await approved.handleRequest(request('distribute', args(), 1))).result.ok, true);
+  assert.equal((await approved.handleRequest(request('distribute', args(), '1'))).error.data.rule, 'CONFIRMATION_INVALID');
+  assert.deepEqual(calls.map(call => call.message.id), [1]);
 });
 
 test('pass-through is disabled by default and valid notifications have no reply', async () => {
@@ -214,7 +234,7 @@ test('pass-through is disabled by default and valid notifications have no reply'
   const closed = createMcpMiddleware({ downstream });
   assert.equal((await closed.handleRequest({ ...listing, id: 1 })).error.code, -32601);
   assert.equal(await closed.handleRequest(listing), null);
-  assert.equal(await closed.handleRequest({ jsonrpc: '2.0', method: 'tools/call', params: {} }), null);
+  assert.equal((await closed.handleRequest({ jsonrpc: '2.0', method: 'tools/call', params: {} })).error.code, -32600);
   assert.equal(calls.length, 0);
   const open = createMcpMiddleware({ downstream, passThroughMethods: ['tools/list'] });
   assert.equal(await open.handleRequest(listing), null);
