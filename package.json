@@ -1,0 +1,29 @@
+{
+  "name": "mcp-provenance-guard",
+  "version": "0.1.0",
+  "description": "A provenance and taint guardrail for AI-agent and MCP tool calls.",
+  "license": "MIT",
+  "keywords": ["mcp", "ai-agents", "security", "provenance", "taint-tracking", "guardrails"],
+  "files": ["src/", "examples/", "README.md", "LICENSE"],
+  "type": "module",
+  "main": "./src/index.mjs",
+  "bin": {
+    "mcp-provenance-guard": "./src/cli.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./host-config": "./src/host_config.mjs",
+    "./guard": "./src/guard.mjs",
+    "./mcp": "./src/mcp_middleware.mjs",
+    "./policy-core": "./src/policy_core.mjs",
+    "./taint-store": "./src/taint_store.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=tap tests/*.test.mjs benchmark/stand.test.mjs",
+    "bench": "node benchmark/run.mjs",
+    "demo": "node examples/demo.mjs"
+  }
+}

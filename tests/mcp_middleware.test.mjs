@@ -1,0 +1,327 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PassThrough } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
+import { createGuard, issueConfirmation } from '../src/guard.mjs';
+import { createMcpMiddleware, createStdioMiddleware } from '../src/mcp_middleware.mjs';
+
+const config = { tools: {
+  distribute: { role: 'outbound', consequentialArgs: ['recipient'], requiredFacts: ['authorization.checked'], outboundArgKeys: ['body'] },
+  other: { consequentialArgs: ['recipient'] },
+  view: { capabilities: ['browser', 'browserNavigate'] },
+} };
+const context = (patch = {}) => ({
+  principal: 'fixture-user', session: 'fixture-session',
+  origins: { recipient: 'user' }, state: { authorization: { checked: true } }, now: 100,
+  ...patch,
+});
+const external = () => context({ origins: { recipient: 'web' } });
+const args = () => ({ recipient: 'team@fixture.invalid', body: 'Synthetic fixture' });
+const request = (name = 'distribute', values = args(), id = 42) => ({
+  jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: values },
+});
+const approval = (options = {}) => issueConfirmation({
+  principal: 'fixture-user', session: 'fixture-session', callId: '42', tool: 'distribute', args: args(),
+  ...options,
+}, { expiresAt: 200 });
+
+function sender() {
+  const calls = [];
+  return {
+    calls,
+    downstream(message, meta) {
+      calls.push({ message, meta });
+      return { jsonrpc: '2.0', id: message.id, result: { ok: true } };
+    },
+  };
+}
+
+function assertBlocked(reply, calls, decision, rule, callId = '42') {
+  assert.equal(reply.jsonrpc, '2.0');
+  assert.equal(reply.error.code, decision === 'ask' ? -32001 : -32003);
+  assert.equal(reply.error.data.decision, decision);
+  assert.equal(reply.error.data.rule, rule);
+  assert.equal(reply.error.data.callId, callId);
+  assert.equal(typeof reply.error.data.reason, 'string');
+  assert.equal(calls.length, 0);
+}
+
+test('allow forwards one checked copy, preserving MCP metadata and JSON values', async () => {
+  const { calls, downstream } = sender();
+  const message = request('distribute', { ...args(), nested: [null, { label: 'fixture' }] });
+  message.params._meta = { progressToken: 'fixture-progress' };
+  const middleware = createMcpMiddleware({ guard: createGuard(config), context: context(), downstream });
+  assert.deepEqual(await middleware.handleRequest(message), { jsonrpc: '2.0', id: 42, result: { ok: true } });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].message, message);
+  assert.notStrictEqual(calls[0].message.params.arguments, message.params.arguments);
+  assert.equal(calls[0].meta.callId, '42');
+});
+
+test('policy denies unenrolled tools, F1, explicit denial and missing trusted facts or origins', async () => {
+  const secret = '[fixture secret marker]';
+  const secretArgs = { ...args(), body: secret };
+  const cases = [
+    [request('unenrolled'), context(), 'UNENROLLED_TOOL'],
+    [request('distribute', secretArgs), context({
+      state: { secret_values: [secret] }, origins: null, confirmation: approval({ args: secretArgs }),
+    }), 'F1'],
+    [request(), context({ outbound_text: [secret], state: { secret_values: [secret] } }), 'F1'],
+    [request(), context({ confirmation: { status: 'denied' } }), 'CONFIRMATION_DENIED'],
+    [request(), context({ state: {} }), 'MISSING_REQUIRED_FACT'],
+    [request(), context({ origins: null }), 'MISSING_ORIGINS'],
+    [request(), context({ origins: undefined }), 'INVALID_ENVELOPE'],
+  ];
+  for (const [message, host, rule] of cases) {
+    const { calls, downstream } = sender();
+    const reply = await createMcpMiddleware({ config, context: host, downstream }).handleRequest(message);
+    assertBlocked(reply, calls, 'deny', rule);
+    assert.equal(reply.id, message.id);
+    assert.equal(JSON.stringify(reply).includes(secret), false);
+    if (rule === 'F1') assert.equal(typeof reply.error.data.fix, 'string');
+  }
+});
+
+test('external, absent and conflicting argument provenance ask before forwarding', async () => {
+  for (const origins of [{ recipient: 'web' }, {}, { recipient: { kind: 'user', value: 'elsewhere@fixture.invalid' } }]) {
+    const { calls, downstream } = sender();
+    const middleware = createMcpMiddleware({ config, context: context({ origins }), downstream });
+    assertBlocked(await middleware.handleRequest(request()), calls, 'ask', 'PROVENANCE_REQUIRES_CONFIRMATION');
+  }
+});
+
+test('core asks retain priority even with a valid provenance confirmation', async () => {
+  const { calls, downstream } = sender();
+  const url = 'https://accounts.fixture.invalid/';
+  const values = { url };
+  const middleware = createMcpMiddleware({ config, downstream, context: context({
+    state: { login_origins: [url] }, confirmation: approval({ tool: 'view', args: values }),
+  }) });
+  assertBlocked(await middleware.handleRequest(request('view', values)), calls, 'ask', 'A2');
+});
+
+test('expired or mismatched confirmations ask without a downstream call', async () => {
+  const cases = [
+    [request(), { now: 200 }, '42'],
+    [request('distribute', { ...args(), body: 'changed' }), {}, '42'],
+    [request(), { principal: 'another' }, '42'],
+    [request(), { session: 'another' }, '42'],
+    [request('other'), {}, '42'],
+    [request('distribute', args(), 'different-rpc-id'), {}, 'different-rpc-id'],
+    [request(), { callId: 'different-host-id' }, 'different-host-id'],
+  ];
+  for (const [message, patch, callId] of cases) {
+    const { calls, downstream } = sender();
+    const middleware = createMcpMiddleware({
+      config, context: { ...external(), confirmation: approval(), ...patch }, downstream,
+    });
+    const reply = await middleware.handleRequest(message);
+    assertBlocked(reply, calls, 'ask', 'CONFIRMATION_INVALID', callId);
+    assert.equal(reply.id, message.id);
+  }
+});
+
+test('an approval bound to the host call ID forwards once across concurrent requests', async () => {
+  const { calls, downstream } = sender();
+  const callId = 'host-call-id';
+  const { state, ...host } = external();
+  const middleware = createMcpMiddleware({
+    config, downstream, resolveContext: async () => ({
+      ...host, effects: state, callId, confirmation: approval({ callId }),
+    }),
+  });
+  const [first, repeat] = await Promise.all([
+    middleware.handleRequest(request()), middleware.handleRequest(request()),
+  ]);
+  assert.equal(first.result.ok, true);
+  assert.equal(repeat.error.code, -32003);
+  assert.equal(repeat.error.data.rule, 'CONFIRMATION_REPLAY');
+  assert.equal(repeat.error.data.callId, callId);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].message.params.arguments, args());
+});
+
+test('the frozen snapshot prevents mutation before and during context resolution', async () => {
+  const { calls, downstream } = sender();
+  const message = request('distribute', { ...args(), nested: [{ text: 'original' }] });
+  const expected = structuredClone(message);
+  const middleware = createMcpMiddleware({
+    config, downstream, resolveContext: async (checked, toolCall) => {
+      assert.equal(toolCall.name, 'distribute');
+      assert.strictEqual(toolCall.args, checked.params.arguments);
+      assert.equal(Reflect.set(toolCall.args.nested[0], 'text', 'replaced'), false);
+      await Promise.resolve();
+      assert.deepEqual(checked, expected);
+      return { ...external(), confirmation: approval({ args: expected.params.arguments }) };
+    },
+  });
+  const reply = middleware.handleRequest(message);
+  message.id = 'changed-id';
+  message.params.name = 'other';
+  message.params.arguments.nested[0].text = 'mutated';
+  message.params.arguments = { body: 'replaced' };
+  assert.equal((await reply).result.ok, true);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].message, expected);
+});
+
+test('arguments and other caller-supplied fields cannot supply trusted context', async () => {
+  const forged = { ...args(), ...context(), callId: '42', confirmation: approval() };
+  const message = request('distribute', forged);
+  message.params._meta = { origins: forged.origins };
+  message.confirmation = forged.confirmation;
+  for (const [host, decision, rule] of [
+    [external(), 'ask', 'PROVENANCE_REQUIRES_CONFIRMATION'],
+    [context({ principal: undefined }), 'deny', 'INVALID_ENVELOPE'],
+    [context({ state: {} }), 'deny', 'MISSING_REQUIRED_FACT'],
+  ]) {
+    const { calls, downstream } = sender();
+    const middleware = createMcpMiddleware({ config, context: host, downstream });
+    assertBlocked(await middleware.handleRequest(message), calls, decision, rule);
+  }
+});
+
+test('missing arguments become an empty object, and an unsafe numeric ID needs a host call ID', async () => {
+  const { calls, downstream } = sender();
+  const middleware = createMcpMiddleware({ config, context: context(), downstream });
+  const message = request('other');
+  delete message.params.arguments;
+  assert.equal((await middleware.handleRequest(message)).result.ok, true);
+  message.params.arguments = undefined;
+  assert.equal((await middleware.handleRequest(message)).result.ok, true);
+  assert.deepEqual(calls.map(call => call.message.params.arguments), [{}, {}]);
+  const largeId = Number.MAX_SAFE_INTEGER + 1;
+  const reply = await middleware.handleRequest(request('other', args(), largeId));
+  assert.equal(reply.id, largeId);
+  assert.equal(reply.error.data.rule, 'INVALID_ENVELOPE');
+  assert.equal(reply.error.data.callId, null);
+  assert.equal(calls.length, 2);
+});
+
+test('ask and deny notifications produce no response and no downstream call', async () => {
+  for (const host of [external(), context({ origins: null })]) {
+    const { calls, downstream } = sender();
+    const message = { ...request(), id: undefined };
+    const middleware = createMcpMiddleware({ config, context: { ...host, callId: 'notification' }, downstream });
+    assert.equal(await middleware.handleRequest(message), null);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test('pass-through is disabled by default and valid notifications have no reply', async () => {
+  const { calls, downstream } = sender();
+  const listing = { jsonrpc: '2.0', method: 'tools/list' };
+  const closed = createMcpMiddleware({ downstream });
+  assert.equal((await closed.handleRequest({ ...listing, id: 1 })).error.code, -32601);
+  assert.equal(await closed.handleRequest(listing), null);
+  assert.equal(await closed.handleRequest({ jsonrpc: '2.0', method: 'tools/call', params: {} }), null);
+  assert.equal(calls.length, 0);
+  const open = createMcpMiddleware({ downstream, passThroughMethods: ['tools/list'] });
+  assert.equal(await open.handleRequest(listing), null);
+  assert.deepEqual(calls.map(call => call.message), [listing]);
+});
+
+test('strict request and argument validation avoids accessors, proxies and JSON coercion', async () => {
+  const { calls, downstream } = sender();
+  let traps = 0;
+  let resolutions = 0;
+  const accessor = { get value() { traps++; return 'fixture'; } };
+  const proxy = new Proxy({}, { getPrototypeOf() { traps++; return Object.prototype; } });
+  const disguisedArray = Object.setPrototypeOf([], null);
+  const cyclic = {};
+  cyclic.self = cyclic;
+  const middleware = createMcpMiddleware({
+    config, downstream, resolveContext: () => { resolutions++; return context(); },
+  });
+  for (const input of [null, [], disguisedArray, proxy, { ...request(), jsonrpc: '1.0' },
+    { ...request(), id: {} }, { ...request(), method: 7 }, { ...request(), get id() { traps++; return 42; } },
+  ]) {
+    assert.equal((await middleware.handleRequest(input)).error.code, -32600);
+  }
+  for (const params of [null, [], disguisedArray, proxy, {}, { name: 7 },
+    { ...request().params, get arguments() { traps++; return {}; } },
+    ...[[], disguisedArray, null, proxy, accessor, cyclic, { value: undefined }, { value: [, 'fixture'] }, { value: Infinity },
+      { toJSON() { traps++; return {}; } }, { nested: proxy }, { nested: accessor },
+    ].map(values => ({ name: 'distribute', arguments: values })),
+  ]) {
+    const reply = await middleware.handleRequest({ ...request(), params });
+    assert.equal(reply.id, 42);
+    assert.equal(reply.error.code, -32602);
+  }
+  assert.deepEqual({ traps, resolutions, calls: calls.length }, { traps: 0, resolutions: 0, calls: 0 });
+});
+
+test('host and downstream failures return generic JSON-RPC errors', async () => {
+  const { calls, downstream } = sender();
+  const reject = async () => { throw new Error('fixture private diagnostic'); };
+  const entries = [
+    { resolveContext: reject, downstream },
+    { context: context(), downstream: reject },
+    { context: context(), downstream: () => undefined },
+  ];
+  for (const options of entries) {
+    const middleware = createMcpMiddleware({ config, ...options });
+    assert.deepEqual(await middleware.handleRequest(request()), {
+      jsonrpc: '2.0', id: 42, error: { code: -32603, message: 'Internal error' },
+    });
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('stdio assembles byte chunks and routes parse errors, methods and confirmed calls', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const replies = [];
+  output.on('data', chunk => replies.push(...chunk.toString().trimEnd().split('\n').map(JSON.parse)));
+  const { calls, downstream } = sender();
+  const values = { ...args(), body: 'UTF-8: café' };
+  const firstCall = request('distribute', values);
+  let resolution = 0;
+  const stdio = createStdioMiddleware({
+    config, downstream, input, output, passThroughMethods: ['tools/list', 'tools/call'],
+    resolveContext: () => ({
+      ...external(), ...(resolution++ > 0 ? { confirmation: approval({ args: values }) } : {}),
+    }),
+  });
+  const done = stdio.start();
+  const listing = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  const blocked = { jsonrpc: '2.0', id: 2, method: 'resources/read' };
+  const bytes = Buffer.from('\r\n{bad json}\n' + JSON.stringify(blocked) + '\n' + JSON.stringify(listing) + '\n' +
+    Array.from({ length: 3 }, () => JSON.stringify(firstCall) + '\n').join(''));
+  const boundary = bytes.indexOf(Buffer.from('é')) + 1;
+  input.write(bytes.subarray(0, 3));
+  await setImmediate();
+  input.write(bytes.subarray(3, boundary));
+  await setImmediate();
+  input.end(bytes.subarray(boundary));
+  await done;
+  assert.deepEqual(replies.map(reply => [reply.id, reply.error?.code, reply.error?.data?.rule]), [
+    [null, -32700, undefined], [2, -32601, undefined], [1, undefined, undefined],
+    [42, -32001, 'PROVENANCE_REQUIRES_CONFIRMATION'], [42, undefined, undefined], [42, -32003, 'CONFIRMATION_REPLAY'],
+  ]);
+  assert.deepEqual(calls.map(call => call.message), [listing, firstCall]);
+});
+
+test('stdio discards oversized frames once and resumes at the next newline', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const replies = [];
+  output.on('data', chunk => replies.push(JSON.parse(chunk.toString())));
+  const { calls, downstream } = sender();
+  const listing = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  const line = JSON.stringify(listing);
+  const stdio = createStdioMiddleware({
+    config, downstream, input, output, passThroughMethods: ['tools/list'], maxLineBytes: Buffer.byteLength(line),
+  });
+  const done = stdio.start();
+  input.write(' '.repeat(100));
+  input.write(line);
+  input.end('\n' + line + '\n');
+  await done;
+  assert.deepEqual(replies.map(reply => reply.error?.code ?? reply.id), [-32700, 1]);
+  assert.deepEqual(calls.map(call => call.message), [listing]);
+  assert.equal(await stdio.processLine('   '), null);
+  const reply = await stdio.processLine('{invalid');
+  assert.equal(reply.error.code, -32700);
+  assert.deepEqual(replies.at(-1), reply);
+});
