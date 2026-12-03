@@ -28,6 +28,8 @@ console.log(result.decision); // allow
 
 Reuse the guard across calls. With the SDK, dispatch only on `allow`. For MCP, wrap the downstream handler with `createMcpMiddleware({ guard, downstream, resolveContext })`. It forwards the frozen `tools/call` request only on `allow`. The [demo](examples/demo.mjs) shows a direct allow, a pending confirmation, an approved call, a rejected replay, and a denied tool call using a simulated sender.
 
+Run [the document flow](examples/document-flow.mjs) with `node examples/document-flow.mjs` to see how a host preserves a recipient's origin through normalization and confirmation.
+
 ## Run locally
 
 Use Node.js 24 or newer. Run these commands from the repository root. The package has zero runtime dependencies.

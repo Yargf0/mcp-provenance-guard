@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import test from 'node:test';
@@ -87,4 +87,25 @@ test('example validates and the local demo reports exactly which calls sent', ()
     replay: { id: 'req-4', callId: 'send-report-2', decision: 'deny', rule: 'CONFIRMATION_REPLAY', sends: 0 },
     deny: { id: 'req-5', callId: 'req-5', decision: 'deny', rule: 'UNENROLLED_TOOL', sends: 0 },
   });
+});
+
+test('document flow sends only after approval and removes its temporary files', t => {
+  const tmp = mkdtempSync(fileURLToPath(new URL('.document-flow-test-', root)));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const result = spawnSync(process.execPath, ['examples/document-flow.mjs'], {
+    cwd: root, encoding: 'utf8', timeout: 5000,
+    env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp },
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.deepEqual(JSON.parse(result.stdout), {
+    recipient: 'team@example.invalid',
+    callId: 'send-report-document',
+    document: { id: 'req-1', decision: 'ask', rule: 'PROVENANCE_REQUIRES_CONFIRMATION', sends: 0 },
+    missingOrigin: { id: 'req-2', decision: 'ask', rule: 'PROVENANCE_REQUIRES_CONFIRMATION', sends: 0 },
+    confirmed: { id: 'req-3', decision: 'allow', rule: 'CONFIRMATION_VALID', sends: 1 },
+    replay: { id: 'req-4', decision: 'deny', rule: 'CONFIRMATION_REPLAY', sends: 0 },
+  });
+  assert.deepEqual(readdirSync(tmp), []);
 });
