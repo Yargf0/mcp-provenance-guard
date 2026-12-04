@@ -1,6 +1,9 @@
 // Host policy data only. Callers supply any runtime facts used by these rules.
 import { posix } from 'node:path';
 
+const toolCapabilities = new Set([
+  'browser', 'browserClick', 'browserNavigate', 'calendar', 'messaging', 'native', 'outbound', 'shell', 'worker',
+]);
 const toolDefaults = {
   role: null, capabilities: [], consequentialArgs: [], requiredFacts: [], outboundArgKeys: [],
 };
@@ -69,10 +72,11 @@ function driveRoot(value, field) {
 
 function toolSpec(value, field, matcher = false) {
   const tool = fields(value, matcher ? { ...toolDefaults, pattern: null } : toolDefaults, field);
-  tool.role = name(tool.role, field + '.role', true);
+  if (tool.role !== null && !toolCapabilities.has(tool.role)) invalid(field + '.role');
   for (const key of ['capabilities', 'consequentialArgs', 'requiredFacts', 'outboundArgKeys']) {
     tool[key] = names(tool[key], field + '.' + key);
   }
+  if (tool.capabilities.some(capability => !toolCapabilities.has(capability))) invalid(field + '.capabilities');
   if (matcher) tool.pattern = pattern(tool.pattern, field + '.pattern');
   if (tool.requiredFacts.some(fact => fact.split('.').some(key => !key.trim()))) invalid(field + '.requiredFacts');
   return Object.freeze(tool);
@@ -84,6 +88,7 @@ function sensitiveRule(value, field) {
   rule.pattern = pattern(rule.pattern, field + '.pattern');
   rule.rootKeys = names(rule.rootKeys, field + '.rootKeys');
   if (rule.withinPattern !== null) rule.withinPattern = pattern(rule.withinPattern, field + '.withinPattern');
+  if (!rule.rootKeys.length && rule.withinPattern === null) invalid(field);
   if (typeof rule.relativeToRoot !== 'boolean' || rule.relativeToRoot && !rule.rootKeys.length) invalid(field);
   return Object.freeze(rule);
 }

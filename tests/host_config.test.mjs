@@ -42,6 +42,28 @@ test('config rejects malformed or mistyped policy and snapshots input', () => {
   assert.equal(validateHostConfig(config), true);
 });
 
+test('registered tools and matchers accept only supported roles and capabilities', () => {
+  const supported = ['browser', 'browserClick', 'browserNavigate', 'calendar', 'messaging', 'native', 'outbound', 'shell', 'worker'];
+  for (const role of supported) {
+    assert.equal(validateHostConfig({ tools: { inspect: { role, capabilities: supported } } }), true);
+  }
+  for (const [field, value] of [['role', 'brower'], ['capabilities', ['browser', 'browserNav']]]) {
+    const spec = { [field]: value };
+    assert.throws(() => createHostConfig({ tools: { inspect: spec } }), new RegExp('tools\\.inspect\\.' + field));
+    assert.throws(() => createHostConfig({ toolMatchers: [{ pattern: /inspect/, ...spec }] }),
+      new RegExp('toolMatchers\\.' + field));
+  }
+});
+
+test('object sensitive path patterns require roots or an enclosing pattern', () => {
+  for (const rule of [{ pattern: /secret/ }, { pattern: /secret/, rootKeys: [] }]) {
+    assert.throws(() => createHostConfig({ protectedPaths: { sensitivePathPatterns: [rule] } }), /sensitivePathPatterns/);
+  }
+  assert.equal(validateHostConfig({ protectedPaths: { sensitivePathPatterns: [
+    /secret/, { pattern: /secret/, rootKeys: ['home'] }, { pattern: /secret/, withinPattern: /private/ },
+  ] } }), true);
+});
+
 test('explicit capabilities and outbound fields drive core rules for custom tool names', () => {
   const config = createHostConfig({ tools: {
     inspect: { role: 'browser', capabilities: ['browserNavigate'] },

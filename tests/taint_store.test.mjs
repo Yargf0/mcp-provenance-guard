@@ -101,6 +101,16 @@ test('concurrent or changed stores cannot be overwritten by a stale in-process s
   assert.equal(saveTaintFileStore(f.file,[a],{state:second.state}).reason,'locked');
   assert.equal(loadTaintFileStore(f.file).files.size,2);
 });
+test('a supplied state and expected checkpoint must agree before saving',t=>{
+  const f=fixture(t),a=f.entry('one.md'),b=f.entry('two.md','b');
+  const first=saveTaintFileStore(f.file,[a]);
+  assert.equal(first.ok,true);
+  const checkpoint=first.state.checkpoint.digest;
+  const conflict=saveTaintFileStore(f.file,[a,b],{state:first.state,expectedCheckpoint:'0'.repeat(64)});
+  assert.equal(conflict.ok,false);
+  assert.deepEqual([...loadTaintFileStore(f.file,{expectedCheckpoint:checkpoint}).files.values()],[a]);
+  assert.equal(saveTaintFileStore(f.file,[a,b],{state:first.state,expectedCheckpoint:checkpoint}).ok,true);
+});
 test('pruning checks stable actual bytes or proven absence and retains unchanged active scripts and unknown hashes',t=>{
   const f=fixture(t),active=f.entry('active.ps1'),missing=f.entry('missing.md'),changed=f.entry('changed.md'),unknown=f.entry('unknown.md'),large=f.entry('large.md','a','longer');unknown.sha256=null;
   const state=saveTaintFileStore(f.file,[active,missing,changed,unknown,large]).state;

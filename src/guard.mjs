@@ -88,6 +88,11 @@ function normalizeEnvelope(raw) {
         canonicalJson(resolved_paths) !== canonicalJson(state.resolved_paths)) {
     throw new TypeError('Invalid envelope fields');
   }
+  if (confirmation !== undefined) {
+    for (const [key, alternative] of [['session', 'sessionId'], ['session', 'session_id'], ['callId', 'call_id']]) {
+      if (Object.hasOwn(confirmation, alternative)) confirmation[key] = alias(confirmation, key, alternative);
+    }
+  }
   return { ...bound, state, origins, confirmation, now, cwd, outbound_text, resolved_paths };
 }
 
@@ -265,11 +270,11 @@ export function createGuard(config = createHostConfig(), options = {}) {
         const core = decide(call, policy);
         if (core.decision === 'deny') return core;
         if (call.confirmation?.status === 'denied') return deny('CONFIRMATION_DENIED', 'The host declined this call.');
-        if (core.decision === 'ask') return core;
         const missingFact = tool.requiredFacts.find(fact => !factPresent(call.state, fact));
         if (missingFact !== undefined) {
           return deny('MISSING_REQUIRED_FACT', `Required host fact is missing: ${missingFact}.`);
         }
+        if (core.decision === 'ask') return core;
         if ((tool.consequentialArgs.length || tool.requiredFacts.length) && call.origins === null) {
           return deny('MISSING_ORIGINS', 'The host did not supply an argument origin map.');
         }

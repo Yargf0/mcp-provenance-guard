@@ -146,6 +146,7 @@ function atomicJSON(file,value,cap){
 export function saveTaintFileStore(file,entries,options={}){
   const cap=limits(options);if(typeof file!=='string'||!file||networkPath(file)||!(win32.isAbsolute(file)||posix.isAbsolute(file))||!validLimits(cap))return {ok:false,reason:'invalid_store'};
   const previous=options.state??loadTaintFileStore(file,options);if(!previous.ok)return {ok:false,reason:'unknown_partition',state:previous};
+  if(options.expectedCheckpoint!==undefined&&options.expectedCheckpoint!==previous.checkpoint?.digest)return {ok:false,reason:'checkpoint_changed',state:previous};
   const values=entries instanceof Map?[...entries.values()]:entries;
   if(Array.isArray(values)&&values.length>cap.maxFiles)return {ok:false,reason:'quota'};
   const files=entriesOf(values,cap.maxFiles);if(!files)return {ok:false,reason:'invalid_entries'};

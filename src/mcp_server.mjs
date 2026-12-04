@@ -30,7 +30,9 @@ const config = { tools: {
 } };
 
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
-const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
+const rpcError = (id, code, message) => ({
+  jsonrpc: '2.0', ...(id === undefined ? {} : { id }), error: { code, message },
+});
 const toolResult = (text, structuredContent, isError = false) => ({
   content: [{ type: 'text', text }], structuredContent, isError,
 });
@@ -70,7 +72,9 @@ export function createMcpStdioServer({ input, output, trustedUserRecipient } = {
   function handleRequest(request) {
     if (!plain(request) || request.jsonrpc !== '2.0' || typeof request.method !== 'string' ||
         (request.id !== undefined && typeof request.id !== 'string' && !Number.isSafeInteger(request.id))) {
-      return rpcError(null, -32600, 'Invalid Request');
+      const { id, method } = plain(request) ? request : {};
+      const validId = typeof id === 'string' || (method === 'tools/call' ? Number.isSafeInteger(id) : Number.isFinite(id));
+      return rpcError(validId ? id : undefined, -32600, 'Invalid Request');
     }
     const { id, method, params } = request;
     const validParams = params === undefined || plain(params) && (params._meta === undefined || plain(params._meta));

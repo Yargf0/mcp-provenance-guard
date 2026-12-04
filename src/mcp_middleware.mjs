@@ -9,9 +9,23 @@ const contextFields = [
 ];
 const plainRecord = value => plain(value) && !Array.isArray(value);
 
-const rpcError = (code, message, id = null, data) => ({
-  jsonrpc: '2.0', id, error: data === undefined ? { code, message } : { code, message, data },
+const rpcError = (code, message, id, data) => ({
+  jsonrpc: '2.0', ...(id === undefined ? {} : { id }),
+  error: data === undefined ? { code, message } : { code, message, data },
 });
+
+function validRequestId(id, method) {
+  return typeof id === 'string' || (method === 'tools/call' ? Number.isSafeInteger(id) : Number.isFinite(id));
+}
+
+function parseResponse(frame, requestId) {
+  const response = JSON.parse(frame);
+  if (!plainRecord(response) || response.id !== requestId ||
+      (!Object.hasOwn(response, 'result') && !Object.hasOwn(response, 'error'))) {
+    throw new TypeError('Expected a matching JSON-RPC response');
+  }
+  return response;
+}
 
 function callIdFromRequestId(id) {
   if (typeof id === 'number') return String(id);
@@ -52,27 +66,24 @@ export function createMcpMiddleware({
   async function forward(request, meta) {
     const response = await downstream(request, meta);
     if (request.id === undefined) return null;
-    if (response === null || response === undefined) throw new TypeError('Expected a JSON-RPC response');
-    return response;
+    return parseResponse(JSON.stringify(response), request.id);
   }
 
   async function handleRequest(rawRequest) {
     let header, id, method, params;
     try {
       const { jsonrpc, id: requestId, method: requestMethod, params: rawParams, ...extra } = recordFields(rawRequest);
+      id = validRequestId(requestId, requestMethod) ? requestId : undefined;
       if (jsonrpc !== '2.0' || typeof requestMethod !== 'string' ||
-          !(requestId === undefined || requestId === null || typeof requestId === 'string' || Number.isFinite(requestId))) {
-        return rpcError(-32600, 'Invalid Request');
+          (requestId !== undefined && id === undefined)) {
+        return rpcError(-32600, 'Invalid Request', id);
       }
-      if (requestMethod === 'tools/call' && typeof requestId !== 'string' && !Number.isSafeInteger(requestId)) {
-        return rpcError(-32600, 'Invalid Request');
-      }
-      id = requestId;
       method = requestMethod;
+      if (method === 'tools/call' && id === undefined) return null;
       params = rawParams;
       header = { ...jsonSnapshot(extra, freeze), jsonrpc, method, ...(id === undefined ? {} : { id }) };
     } catch {
-      return rpcError(-32600, 'Invalid Request');
+      return rpcError(-32600, 'Invalid Request', id);
     }
 
     const replyError = (code, message, data) => id === undefined ? null : rpcError(code, message, id, data);
@@ -145,11 +156,9 @@ export function createStdioMiddleware({
     if (response == null && requestId === undefined) return null;
     let frame;
     try {
-      if (response != null) frame = JSON.stringify(response);
+      frame = JSON.stringify(response);
+      response = parseResponse(frame, requestId);
     } catch {
-      // Fall back to an internal error for this frame and keep reading.
-    }
-    if (frame === undefined) {
       response = rpcError(-32603, 'Internal error', requestId);
       frame = JSON.stringify(response);
     }
@@ -180,8 +189,16 @@ export function createStdioMiddleware({
     } catch {
       return writeResponse(rpcError(-32700, 'Parse error'));
     }
-    const requestId = request?.id;
-    return writeResponse(await handler.handleRequest(request), requestId);
+    if (request?.jsonrpc === '2.0' && request.method === 'tools/call' && request.id === undefined) return null;
+    const requestId = validRequestId(request?.id, request?.method) ? request.id : undefined;
+    let response;
+    try {
+      response = await handler.handleRequest(request);
+    } catch {
+      if (requestId === undefined) return null;
+      response = rpcError(-32603, 'Internal error', requestId);
+    }
+    return writeResponse(response, requestId);
   }
 
   async function readFrames() {

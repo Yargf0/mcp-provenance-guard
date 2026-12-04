@@ -1,6 +1,6 @@
 {
   "name": "mcp-provenance-guard",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A provenance and taint guardrail for AI-agent and MCP tool calls.",
   "license": "MIT",
   "repository": {

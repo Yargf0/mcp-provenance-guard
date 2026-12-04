@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { saveTaintFileStore } from '../src/taint_store.mjs';
 
 const root = new URL('../', import.meta.url);
 const config = 'examples/host-config.json';
@@ -26,10 +27,7 @@ function cli(args, input = JSON.stringify(call)) {
 function fixture(t, contents) {
   const dir = mkdtempSync(fileURLToPath(new URL('.taint-store-cli-', root)));
   const path = join(dir, 'fixture.json');
-  t.after(() => {
-    rmSync(path, { force: true });
-    rmdirSync(dir);
-  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
   if (contents !== undefined) writeFileSync(path, contents);
   return path;
 }
@@ -84,6 +82,20 @@ test('CLI resolves a relative --taint-store against the working directory', t =>
   assertDecision(cli(args), 3, 'deny', 'TAINT_UNAVAILABLE');
 });
 
+test('CLI reports an explicitly missing --taint-store', t => {
+  const path = fixture(t);
+  assertInputError(cli(['--config', config, '--taint-store', path]), 'READ_ERROR');
+});
+
+test('CLI recovers a missing taint-store file from verified sidecars', t => {
+  const path = fixture(t);
+  assert.equal(saveTaintFileStore(path, []).ok, true);
+  unlinkSync(path);
+  assertDecision(cli(['--config', config, '--taint-store', path]), 0, 'allow', 'ALLOW');
+  unlinkSync(path + '.checkpoint.json');
+  assertDecision(cli(['--config', config, '--taint-store', path]), 3, 'deny', 'TAINT_UNAVAILABLE');
+});
+
 test('CLI rejects a network --taint-store as invalid input', () => {
   for (const path of ['//fixture.invalid/share/taint.json', String.raw`\\?\UNC\fixture.invalid\share\taint.json`]) {
     assertInputError(cli(['--config', config, '--taint-store', path]), 'INVALID_ARGUMENTS');
@@ -109,6 +121,14 @@ test('CLI reports absent config, unreadable files and unknown flags on stderr', 
   assertInputError(cli(['--config', config, '--call', missing]), 'READ_ERROR');
   assertInputError(cli(['--config', config, '--unknown']), 'INVALID_ARGUMENTS');
   assertInputError(cli(['--config', config, '--call']), 'INVALID_ARGUMENTS');
+});
+
+test('CLI rejects repeated path flags in both argument forms', t => {
+  const path = fixture(t, JSON.stringify(call));
+  assertInputError(cli(['--config', config, '--config=' + config]), 'INVALID_ARGUMENTS');
+  for (const flag of ['--call', '--taint-store']) {
+    assertInputError(cli(['--config', config, flag, path, flag + '=' + path]), 'INVALID_ARGUMENTS');
+  }
 });
 
 test('CLI help documents inputs and exit codes and exits 0', () => {

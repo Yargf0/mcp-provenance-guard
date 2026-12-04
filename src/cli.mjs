@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createGuard } from './index.mjs';
+import { createGuard, loadTaintFileStore } from './index.mjs';
 import { networkPath } from './path_guard.mjs';
 
 const usage = `Usage: mcp-provenance-guard --config <path> [--call <path>] [--taint-store <path>]
@@ -35,12 +35,19 @@ class InputError extends Error {
 
 function parseOptions(argv) {
   try {
-    return parseArgs({ args: argv, options: {
+    const { values, tokens } = parseArgs({ args: argv, tokens: true, options: {
       config: { type: 'string' },
       call: { type: 'string' },
       'taint-store': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
-    } }).values;
+    } });
+    const seen = new Set();
+    for (const token of tokens) {
+      if (token.kind !== 'option' || token.name === 'help') continue;
+      if (seen.has(token.name)) throw new Error(`--${token.name} may only be specified once.`);
+      seen.add(token.name);
+    }
+    return values;
   } catch (error) {
     throw new InputError('INVALID_ARGUMENTS', error.message);
   }
@@ -79,10 +86,14 @@ export async function runCli(argv, { stdin, stdout, stderr }) {
     }
 
     const config = await readJson(() => readFile(options.config), '--config file');
+    const taintState = taintStorePath === undefined ? undefined : loadTaintFileStore(taintStorePath);
+    if (taintState?.status === 'empty') {
+      throw new InputError('READ_ERROR', 'The --taint-store file and its sidecars are missing.');
+    }
     let guard;
     try {
       // createGuard validates the host configuration through createHostConfig.
-      guard = createGuard(config, { taintStorePath });
+      guard = createGuard(config, { taintStorePath, taintState });
     } catch (error) {
       throw new InputError('INVALID_HOST_CONFIG', error.message);
     }

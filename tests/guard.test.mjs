@@ -87,6 +87,12 @@ test('core floors and asks retain their priority over a provenance confirmation'
   assert.equal(navGuard.checkToolCall({ ...navigation, confirmation: { status: 'denied' } }).decision, 'deny');
 });
 
+test('missing required facts deny before core asks', () => {
+  const guard = createGuard({ tools: { distribute: { role: 'messaging', requiredFacts: ['authorization.checked'] } } });
+  assert.equal(guard.checkToolCall(envelope({ state: {} })).rule, 'MISSING_REQUIRED_FACT');
+  assert.equal(guard.checkToolCall(envelope()).rule, 'A1');
+});
+
 test('call digest is canonical and confirmation binds the full invocation and expiry', () => {
   const guard = createGuard(config);
   const call = external();
@@ -108,8 +114,29 @@ test('configured clock and explicit binding receipts support calls that omit now
   const { now, origins, state, ...binding } = external();
   const guard = createGuard(config, { now: () => 100 });
   const call = { ...binding, state, origins };
+  const { session, callId, ...receipt } = binding;
   assert.equal(guard.checkToolCall({ ...call, confirmation: {
-    status: 'approved', expiresAt: 200, ...binding,
+    status: 'approved', expiresAt: 200, ...receipt, sessionId: session, call_id: callId,
+  } }).rule, 'CONFIRMATION_VALID');
+});
+
+test('confirmation rejects conflicting identity aliases without consuming the approval', () => {
+  const call = external();
+  const approval = issueConfirmation(call, { expiresAt: 200 });
+  const guard = createGuard(config);
+  for (const change of [{ session_id: 'other' }, { call_id: 'other' }]) {
+    const result = guard.checkToolCall({ ...call, confirmation: { ...approval, ...change } });
+    assert.deepEqual([result.decision, result.rule], ['deny', 'INVALID_ENVELOPE']);
+  }
+  const { session, callId, ...receipt } = approval;
+  assert.equal(guard.checkToolCall({ ...call, confirmation: {
+    ...receipt, sessionId: session, session_id: 'other', callId,
+  } }).rule, 'INVALID_ENVELOPE');
+  assert.equal(guard.checkToolCall({ ...call, confirmation: {
+    ...receipt, session_id: 'other', call_id: callId,
+  } }).rule, 'CONFIRMATION_INVALID');
+  assert.equal(guard.checkToolCall({ ...call, confirmation: {
+    ...receipt, session_id: session, call_id: callId,
   } }).rule, 'CONFIRMATION_VALID');
 });
 
@@ -141,10 +168,10 @@ test('markTaint links a document to session and digest, and detects changed byte
   assert.equal(marked.entry.sha256, createHash('sha256').update(content).digest('hex'));
   const document = envelope({ origins: { recipient: { kind: 'document', path: filePath, sha256: marked.entry.sha256, text: content } } });
   assert.equal(guard.checkToolCall(document).rule, 'PROVENANCE_REQUIRES_CONFIRMATION');
+  assert.equal(guard.checkToolCall({ ...document, session: 'other' }).rule, 'TAINT_UNVERIFIED');
   const approval = issueConfirmation(document, { expiresAt: 200 });
   writeFileSync(filePath, 'new contents');
   assert.equal(guard.checkToolCall({ ...document, confirmation: approval }).rule, 'TAINT_UNVERIFIED');
-  assert.equal(guard.checkToolCall({ ...document, session: 'other' }).rule, 'TAINT_UNVERIFIED');
 });
 
 test('damaged, uncertain or rolled back configured stores fail closed even for user origins', t => {

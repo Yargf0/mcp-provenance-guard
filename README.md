@@ -19,21 +19,21 @@ flowchart LR
 
 ## Quickstart
 
-Requires **Node.js 24+**. Install from GitHub after the `v0.1.1` tag is available.
+Requires **Node.js 24+**. Install from GitHub.
 
 ```sh
-npm install github:Yargf0/mcp-provenance-guard#v0.1.1
+npm install github:Yargf0/mcp-provenance-guard#v0.1.2
 ```
 
 To run the local demo from a checkout:
 
 ```sh
-git clone https://github.com/Yargf0/mcp-provenance-guard.git
+git clone --branch v0.1.2 https://github.com/Yargf0/mcp-provenance-guard.git
 cd mcp-provenance-guard
 npm run demo
 ```
 
-This adapter passes a recipient that the host labels as coming from the web.
+This adapter checks the provenance of `recipient`, which the host labels as coming from the web, and leaves `body` outside `outboundArgKeys`.
 
 ```js
 import { createMcpMiddleware } from 'mcp-provenance-guard';
@@ -175,7 +175,7 @@ Use `issueConfirmation` after consent to resolve `PROVENANCE_REQUIRES_CONFIRMATI
 The core policy has its own denials and approval requests. [Policy source](src/policy_core.mjs)
 
 - Denials cover secrets (`F1`), sensitive browser actions (`F2`), destructive system or backup operations (`F3`), writes to protected installations (`F4`), and owner deny-list rules (`F7`).
-- Approval requests cover messaging or publishing (`A1`), login to configured services (`A2`), deleting or overwriting files outside allowed work areas (`A4`), and disclosing a name with identifying details (`A5`).
+- Approval requests cover messaging or publishing (`A1`), browser navigation to an origin in the host's `login_origins` (`A2`), deleting or overwriting files outside allowed work areas (`A4`), and disclosing a name from the host's `people_index` alongside identifying details (`A5`).
 
 Each MCP `tools/call` request needs a string or safe integer JSON-RPC `id`. When retrying after approval, use a fresh request `id` and reuse the stable `callId` supplied by the host. Methods listed in `passThroughMethods` and extra fields outside `params.arguments`, such as `_meta`, are outside the confirmation binding. The host must keep them from changing the approved effect.
 

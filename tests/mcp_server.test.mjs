@@ -68,9 +68,10 @@ test('stdio example completes the MCP handshake and fails closed on untrusted re
   assert.deepEqual((await mcp.initialize(latestVersion)).result, {
     protocolVersion: latestVersion,
     capabilities: { tools: {} },
-    serverInfo: { name: 'mcp-provenance-guard', version: '0.1.1' },
+    serverInfo: { name: 'mcp-provenance-guard', version: '0.1.2' },
   });
   assert.equal((await mcp.request('tools/list')).error.code, -32002);
+  assert.equal((await mcp.request(null)).error.code, -32600);
   mcp.initialized();
   assert.deepEqual((await mcp.request('ping')).result, {});
 
