@@ -8,7 +8,7 @@ test('the package root exports the explicit ESM API', async () => {
   assert.strictEqual(await import(packageName), sdk);
   const functions = [
     'createHostConfig', 'validateHostConfig', 'createGuard', 'checkToolCall', 'callDigest', 'issueConfirmation',
-    'markTaint', 'createMcpMiddleware', 'createStdioMiddleware', 'decide', 'applicableAsks', 'argSource',
+    'markTaint', 'createMcpMiddleware', 'createStdioMiddleware', 'createMcpStdioServer', 'decide', 'applicableAsks', 'argSource',
     'canonicalPath', 'networkPath', 'pathWithin', 'loadTaintFileStore', 'saveTaintFileStore',
     'markTaintFileStoreUnknown', 'taintFileScopeKnown', 'taintFileTargetsKnown', 'pruneTaintFiles',
     'taintFileQuota', 'readTaintArtifact',
@@ -24,6 +24,7 @@ test('package subpaths resolve to the same APIs as the root', async () => {
     'host-config': ['createHostConfig', 'validateHostConfig'],
     guard: ['createGuard', 'checkToolCall', 'markTaint'],
     mcp: ['createMcpMiddleware', 'createStdioMiddleware'],
+    'mcp-server': ['createMcpStdioServer'],
     'policy-core': ['decide', 'applicableAsks'],
     'taint-store': ['loadTaintFileStore', 'saveTaintFileStore'],
   })) {

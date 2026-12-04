@@ -15,6 +15,7 @@
     "./host-config": "./src/host_config.mjs",
     "./guard": "./src/guard.mjs",
     "./mcp": "./src/mcp_middleware.mjs",
+    "./mcp-server": "./src/mcp_server.mjs",
     "./policy-core": "./src/policy_core.mjs",
     "./taint-store": "./src/taint_store.mjs"
   },

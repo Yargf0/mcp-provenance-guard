@@ -37,10 +37,11 @@ function recordFields(value) {
 /** Authorize tools/call against facts supplied by the host. */
 export function createMcpMiddleware({
   config, guardOptions, guard = createGuard(config, guardOptions), downstream,
-  context, resolveContext = () => context, passThroughMethods = [],
+  context, resolveContext = () => context, passThroughMethods = [], errorMode = 'rpc',
 } = {}) {
   if (typeof guard?.checkToolCall !== 'function' || typeof downstream !== 'function' ||
-      typeof resolveContext !== 'function' || !Array.isArray(passThroughMethods)) {
+      typeof resolveContext !== 'function' || !Array.isArray(passThroughMethods) ||
+      (errorMode !== 'rpc' && errorMode !== 'mcp')) {
     throw new TypeError('Invalid MCP middleware options');
   }
   const allowedMethods = new Set(passThroughMethods);
@@ -114,8 +115,13 @@ export function createMcpMiddleware({
       const callId = typeof envelope.callId === 'string' ? envelope.callId : null;
       const data = { decision, rule, reason, ...(fix ? { fix } : {}), callId };
       if (decision === 'allow') return await forward(request, data);
-      if (decision === 'ask') return replyError(-32001, 'Confirmation required', data);
-      if (decision === 'deny') return replyError(-32003, 'Tool call denied', data);
+      if (decision === 'ask' || decision === 'deny') {
+        const message = decision === 'ask' ? 'Confirmation required' : 'Tool call denied';
+        if (errorMode === 'rpc') return replyError(decision === 'ask' ? -32001 : -32003, message, data);
+        return { jsonrpc: '2.0', id, result: {
+          content: [{ type: 'text', text: `${message}. ${reason}` }], structuredContent: data, isError: true,
+        } };
+      }
       return replyError(-32603, 'Internal error');
     } catch {
       return replyError(-32603, 'Internal error');

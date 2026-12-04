@@ -90,6 +90,56 @@ test('external, absent and conflicting argument provenance ask before forwarding
   }
 });
 
+test('MCP error mode reports policy refusals as tool results without leaking arguments', async () => {
+  const { calls, downstream } = sender();
+  const secret = '[fixture secret marker]';
+  const cases = [
+    [args(), external(), 'ask', 'PROVENANCE_REQUIRES_CONFIRMATION'],
+    [{ ...args(), body: secret }, context({ state: { secret_values: [secret] } }), 'deny', 'F1'],
+  ];
+  for (const [values, host, decision, rule] of cases) {
+    const middleware = createMcpMiddleware({ config, context: host, downstream, errorMode: 'mcp' });
+    const reply = await middleware.handleRequest(request('distribute', values));
+    assert.equal(reply.jsonrpc, '2.0');
+    assert.equal(reply.id, 42);
+    assert.equal(reply.error, undefined);
+    const { content, structuredContent, isError } = reply.result;
+    assert.equal(isError, true);
+    assert.deepEqual(content, [{
+      type: 'text',
+      text: `${decision === 'ask' ? 'Confirmation required' : 'Tool call denied'}. ${structuredContent.reason}`,
+    }]);
+    assert.deepEqual([structuredContent.decision, structuredContent.rule, structuredContent.callId], [decision, rule, '42']);
+    assert.equal(typeof structuredContent.reason, 'string');
+    assert.equal(JSON.stringify(reply).includes(secret), false);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('MCP error mode preserves JSON-RPC validation and the allowed downstream response', async () => {
+  const { calls, downstream } = sender();
+  const options = { config, context: context(), downstream };
+  assert.throws(() => createMcpMiddleware({ ...options, errorMode: 'other' }), TypeError);
+  const output = new PassThrough();
+  output.resume();
+  const stdio = createStdioMiddleware({ ...options, output, errorMode: 'mcp' });
+  for (const [frame, code] of [
+    ['{invalid', -32700],
+    ['{}', -32600],
+    [JSON.stringify({ ...request(), method: 'unknown' }), -32601],
+    [JSON.stringify({ ...request(), params: {} }), -32602],
+  ]) {
+    const response = await stdio.processLine(frame);
+    assert.equal(response.error.code, code);
+    assert.equal(response.result, undefined);
+  }
+  assert.equal(calls.length, 0);
+  assert.deepEqual(await stdio.processLine(JSON.stringify(request())), {
+    jsonrpc: '2.0', id: 42, result: { ok: true },
+  });
+  assert.equal(calls.length, 1);
+});
+
 test('core asks retain priority even with a valid provenance confirmation', async () => {
   const { calls, downstream } = sender();
   const url = 'https://accounts.fixture.invalid/';

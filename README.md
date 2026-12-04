@@ -28,7 +28,36 @@ console.log(result.decision); // allow
 
 Reuse the guard across calls. With the SDK, dispatch only on `allow`. For MCP, wrap the downstream handler with `createMcpMiddleware({ guard, downstream, resolveContext })`. It forwards the frozen `tools/call` request only on `allow`. The [demo](examples/demo.mjs) shows a direct allow, a pending confirmation, an approved call, a rejected replay, and a denied tool call using a simulated sender.
 
+Set `errorMode: 'mcp'` to return policy refusals as tool results with `isError: true`, text for the model, and `structuredContent` containing the decision, rule, reason, and call ID. Protocol errors still use JSON-RPC `error`. The default `errorMode: 'rpc'` retains the existing JSON-RPC error codes for policy refusals. [MCP tool errors](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling)
+
 Run [the document flow](examples/document-flow.mjs) with `node examples/document-flow.mjs` to see how a host preserves a recipient's origin through normalization and confirmation.
+
+## Connect the stdio demo server
+
+Replace the example path with the absolute path to the script. Use this `mcpServers` entry for Claude Desktop, Claude Code (`.mcp.json`), Cursor (`mcp.json`), or T3 Code (environment settings).
+
+```json
+{
+  "mcpServers": {
+    "provenance-guard": {
+      "command": "node",
+      "args": ["/path/to/mcp-provenance-guard/examples/mcp-stdio-server.mjs"]
+    }
+  }
+}
+```
+
+For Codex, add the same command and arguments to `config.toml` under `mcp_servers`. [Codex MCP configuration](https://developers.openai.com/codex/mcp)
+
+```toml
+[mcp_servers.provenance-guard]
+command = "node"
+args = ["/path/to/mcp-provenance-guard/examples/mcp-stdio-server.mjs"]
+```
+
+Call `read_demo_note`, then pass its recipient to `send_report` to see a session-scoped provenance refusal. The standalone server cannot verify whether an argument came from the user. Both the note recipient and recipients of unknown origin therefore return `ask` with `isError: true`. Unenrolled names return a policy denial with rule `UNENROLLED_TOOL`.
+
+For an in-process demo, a trusted launcher can pass `createMcpStdioServer({ trustedUserRecipient: 'team@example.invalid' })` to attest one fixture address. A matching untainted recipient allows a simulated send. All sending is simulated locally.
 
 ## Run locally
 
@@ -108,6 +137,7 @@ Keep the taint store within the host's trust boundary. SHA-256 checkpoints and l
 | [`src/host_config.mjs`](src/host_config.mjs) | Tool enrollment and host policy configuration |
 | [`src/guard.mjs`](src/guard.mjs) | Call envelope validation, provenance checks, and confirmation consumption |
 | [`src/mcp_middleware.mjs`](src/mcp_middleware.mjs) | JSON-RPC call forwarding and stdio framing |
+| [`src/mcp_server.mjs`](src/mcp_server.mjs) | MCP stdio lifecycle and guarded demonstration tools |
 | [`src/policy_core.mjs`](src/policy_core.mjs) | Policy evaluation |
 | [`src/taint_store.mjs`](src/taint_store.mjs) | Checkpointed artifact provenance storage |
 | [`src/cli.mjs`](src/cli.mjs) | Single-envelope command-line evaluator |
