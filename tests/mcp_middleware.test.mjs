@@ -328,6 +328,7 @@ test('host and downstream failures return generic JSON-RPC errors', async () => 
     { resolveContext: reject, downstream },
     { context: context(), downstream: reject },
     { context: context(), downstream: () => undefined },
+    { context: context(), downstream: () => null },
   ];
   for (const options of entries) {
     const middleware = createMcpMiddleware({ config, ...options });
@@ -370,6 +371,35 @@ test('stdio assembles byte chunks and routes parse errors, methods and confirmed
     [42, -32001, 'PROVENANCE_REQUIRES_CONFIRMATION'], [42, undefined, undefined], [42, -32003, 'CONFIRMATION_REPLAY'],
   ]);
   assert.deepEqual(calls.map(call => call.message), [listing, firstCall]);
+});
+
+test('stdio replies to missing and unserializable responses and keeps reading', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const replies = [];
+  output.on('data', chunk => replies.push(JSON.parse(chunk.toString())));
+  const circular = {};
+  circular.self = circular;
+  const stdio = createStdioMiddleware({
+    config, input, output, passThroughMethods: ['ping'],
+    downstream({ id }) {
+      if (id === 0) return null;
+      if (id === 'missing') return undefined;
+      if (id === 'circular') return { jsonrpc: '2.0', id: 'wrong', result: circular };
+      if (id === 'omitted') return { toJSON: () => undefined };
+      return { jsonrpc: '2.0', id, result: {} };
+    },
+  });
+  const done = stdio.start();
+  const ids = [undefined, 0, 'missing', 'circular', 'omitted', 5];
+  input.end(ids.map(id => JSON.stringify({ jsonrpc: '2.0', id, method: 'ping' }) + '\n').join(''));
+  await done;
+  assert.deepEqual(replies, [
+    ...ids.slice(1, -1).map(id => ({
+      jsonrpc: '2.0', id, error: { code: -32603, message: 'Internal error' },
+    })),
+    { jsonrpc: '2.0', id: 5, result: {} },
+  ]);
 });
 
 test('stdio discards oversized frames once and resumes at the next newline', async () => {

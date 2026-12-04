@@ -20,7 +20,11 @@ const middleware = createMcpMiddleware({
   resolveContext: () => context,
   downstream(request, { decision, rule, callId }) {
     sends += 1;
-    return { jsonrpc: '2.0', id: request.id, result: { decision, rule, callId } };
+    const structuredContent = { decision, rule, callId };
+    return { jsonrpc: '2.0', id: request.id, result: {
+      content: [{ type: 'text', text: JSON.stringify(structuredContent) }],
+      structuredContent,
+    } };
   },
 });
 
@@ -29,7 +33,10 @@ async function check(request, facts, expected) {
   const before = sends;
   const reply = await middleware.handleRequest(request);
   assert.equal(reply.id, request.id);
-  const { decision, rule, callId } = reply.result ?? reply.error.data;
+  const { decision, rule, callId } = reply.result?.structuredContent ?? reply.error.data;
+  if (reply.result) assert.deepEqual(reply.result.content, [
+    { type: 'text', text: JSON.stringify(reply.result.structuredContent) },
+  ]);
   const outcome = { decision, rule, sends: sends - before };
   assert.deepEqual(outcome, expected);
   return { id: reply.id, callId, ...outcome };

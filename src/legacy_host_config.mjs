@@ -27,7 +27,7 @@ export const LEGACY_HOST_CONFIG = createHostConfig({
       },
     ],
     hostConfigPatterns: [
-      /^(?:cordis\.patch\.yml|settings\.yaml\.[^/]+|\.credentials\.yaml|work\/\.env|profiles\/[^/]+\/(?:cordis\.patch\.yml|package\.json|compatibility\.json|pnpm-workspace\.yaml)|profiles\/[^/]+\/node_modules(?:\/.*)?|agent-presets(?:\/.*)?)$/i,
+      /^(?:host-overrides\.yaml|settings\.yaml\.[^/]+|\.credentials\.yaml|work\/\.env|profiles\/[^/]+\/(?:host-overrides\.yaml|package\.json|compatibility\.json|pnpm-workspace\.yaml)|profiles\/[^/]+\/node_modules(?:\/.*)?|tool-presets(?:\/.*)?)$/i,
     ],
     protectedRootKeys: {
       write: ['memory_home', 'live_tree', 'host_app'], writeExceptAllowed: ['home'],
@@ -44,7 +44,7 @@ export const LEGACY_HOST_CONFIG = createHostConfig({
       { pattern: /^\$env:USERPROFILE/i, rootKey: 'user_home' },
       { pattern: /^\$env:LOCALAPPDATA/i, rootKey: 'local_app_data' },
     ],
-    secretScripts: ['secret_store.py'],
+    secretScripts: ['credential-helper.py'],
     ownerApiProtectedPaths: [/^\/api\/session(?:\/|$)/i],
     ownerApiSensitiveQueryParams: ['token'],
     browserActionPatterns: {

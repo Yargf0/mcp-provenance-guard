@@ -8,10 +8,13 @@ import {canonicalPath} from '../src/path_guard.mjs';
 import {loadTaintFileStore,saveTaintFileStore,markTaintFileStoreUnknown,taintFileScopeKnown,taintFileTargetsKnown,pruneTaintFiles,taintFileQuota} from '../src/taint_store.mjs';
 const sha=value=>createHash('sha256').update(value).digest('hex');
 test('normalized host paths preserve uncertainty checks without resolving paths again',()=>{
-  const state={unknownAll:false,unknownHashes:new Set(['a'.repeat(64)]),unknownPaths:new Set(['z:/replay/uncertain.txt'])};
+  const state={unknownAll:false,unknownHashes:new Set(['a'.repeat(64)]),unknownPaths:new Set(['z:/replay/uncertain.txt','/Replay/Unknown.txt'])};
   assert.equal(taintFileTargetsKnown(state,{paths:['Z:/replay/public.txt'],normalized:true}),true);
   assert.equal(taintFileTargetsKnown(state,{paths:['Z:/replay/uncertain.txt'],normalized:true}),false);
   assert.equal(taintFileTargetsKnown(state,{paths:['Z:/replay'],search:true,normalized:true}),false);
+  assert.equal(taintFileTargetsKnown(state,{paths:['/replay/unknown.txt'],normalized:true}),false);
+  assert.equal(taintFileTargetsKnown(state,{paths:['/replay'],search:true,normalized:true}),false);
+  assert.equal(taintFileTargetsKnown(state,{paths:['/replay/unknown.txt']}),true);
   assert.equal(taintFileTargetsKnown(state,{hashes:['a'.repeat(64)],normalized:true}),false);
   assert.equal(taintFileTargetsKnown({...state,unknownAll:true},{paths:[],normalized:true}),false);
 });
@@ -33,6 +36,21 @@ test('legacy provenance validates canonically and atomically gains exact checkpo
   assert.equal(loadTaintFileStore(f.file,{expectedCheckpoint:'f'.repeat(64)}).status,'checkpoint_changed');
   const invalid={...a,path:'relative.md'};assert.equal(saveTaintFileStore(f.file,[invalid],{state:saved.state}).ok,false);
   assert.equal(loadTaintFileStore(f.file).generation,1,'invalid save preserves snapshot');
+});
+test('a pinned checkpoint cannot fall back to an empty or legacy store',t=>{
+  const f=fixture(t),a=f.entry('report.md');
+  const saved=saveTaintFileStore(f.file,[a]);assert.equal(saved.ok,true);
+  const options={expectedCheckpoint:saved.state.checkpoint.digest};
+  unlinkSync(f.file+'.checkpoint.json');
+  unlinkSync(f.file+'.verified.json');
+  unlinkSync(f.file);
+  for(const file of [undefined,f.file]){
+    const loaded=loadTaintFileStore(file,options);
+    assert.equal(loaded.status,'checkpoint_changed');assert.equal(loaded.unknownAll,true);
+  }
+  writeFileSync(f.file,JSON.stringify({version:1,files:[a]}));
+  const legacy=loadTaintFileStore(f.file,options);
+  assert.equal(legacy.status,'checkpoint_changed');assert.equal(legacy.unknownAll,true);
 });
 test('truncated main recovers only the exact checkpoint snapshot; older backups cannot erase newer taint',t=>{
   const f=fixture(t),a=f.entry('one.md'),b=f.entry('two.md','b');

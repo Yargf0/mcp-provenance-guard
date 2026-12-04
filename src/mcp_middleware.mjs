@@ -52,7 +52,7 @@ export function createMcpMiddleware({
   async function forward(request, meta) {
     const response = await downstream(request, meta);
     if (request.id === undefined) return null;
-    if (response === undefined) throw new TypeError('Expected a JSON-RPC response');
+    if (response === null || response === undefined) throw new TypeError('Expected a JSON-RPC response');
     return response;
   }
 
@@ -141,10 +141,18 @@ export function createStdioMiddleware({
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   let running;
 
-  async function writeResponse(response) {
-    if (response === null) return null;
-    const frame = JSON.stringify(response);
-    if (frame === undefined) throw new TypeError('Expected a JSON-RPC response');
+  async function writeResponse(response, requestId) {
+    if (response == null && requestId === undefined) return null;
+    let frame;
+    try {
+      if (response != null) frame = JSON.stringify(response);
+    } catch {
+      // Fall back to an internal error for this frame and keep reading.
+    }
+    if (frame === undefined) {
+      response = rpcError(-32603, 'Internal error', requestId);
+      frame = JSON.stringify(response);
+    }
     await new Promise((resolve, reject) => {
       const cleanup = finished(output, { readable: false }, error => {
         cleanup();
@@ -172,7 +180,8 @@ export function createStdioMiddleware({
     } catch {
       return writeResponse(rpcError(-32700, 'Parse error'));
     }
-    return writeResponse(await handler.handleRequest(request));
+    const requestId = request?.id;
+    return writeResponse(await handler.handleRequest(request), requestId);
   }
 
   async function readFrames() {

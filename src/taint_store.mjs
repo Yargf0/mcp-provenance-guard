@@ -19,7 +19,7 @@ const empty=(status='empty')=>({ok:true,files:new Map(),retiredHashes:new Map(),
 const unknown=reason=>({...empty(reason),ok:false,unknownAll:true});
 const sidecars=file=>({checkpoint:file+'.checkpoint.json',backup:file+'.verified.json',pending:file+'.pending.json',uncertain:file+'.uncertain.json'});
 function readJSON(file,maxBytes){
-  const info=lstatSync(file);if(!info.isFile()||info.isSymbolicLink()||info.st_file_attributes&0x400||info.size>maxBytes)throw new Error('not_plain_bounded_file');
+  const info=lstatSync(file);if(!info.isFile()||info.size>maxBytes)throw new Error('not_plain_bounded_file');
   return JSON.parse(readFileSync(file,'utf8'));
 }
 function entryOf(value){
@@ -80,7 +80,8 @@ function snapshotState(data,checkpoint,cap,{requireWhole=false}={}){
  * expectedCheckpoint is an optional already-trusted in-process digest: a changed witness cannot silently replace it.
  * v1 input preserves the preexisting migration boundary, then the first successful save creates witnesses. */
 export function loadTaintFileStore(file,options={}){
-  if(!file)return empty();
+  const {expectedCheckpoint}=options;
+  if(!file)return expectedCheckpoint===undefined?empty():unknown('checkpoint_changed');
   if(typeof file!=='string'||networkPath(file)||!(win32.isAbsolute(file)||posix.isAbsolute(file)))return unknown('invalid_store');
   const cap=limits(options);if(!validLimits(cap))return unknown('invalid_limits');
   const paths=sidecars(file);let checkpoint,checkpointMissing=false;
@@ -95,6 +96,7 @@ export function loadTaintFileStore(file,options={}){
     if(pending?.version!==1||!HEX.test(pending.checkpoint??'')||!Number.isSafeInteger(pending.generation)||pending.generation<1)return unknown('pending_invalid');
     if(checkpointMissing||pending.checkpoint!==checkpoint.digest||pending.generation!==checkpoint.generation)return unknown('write_uncommitted');
   }catch(error){if(error.code!=='ENOENT')return unknown('pending_unreadable');}
+  if(expectedCheckpoint!==undefined&&checkpoint?.digest!==expectedCheckpoint)return unknown('checkpoint_changed');
   let data,mainError;
   try{data=readJSON(file,cap.maxBytes);}catch(error){mainError=error;}
   if(checkpointMissing){
@@ -106,7 +108,6 @@ export function loadTaintFileStore(file,options={}){
     const counts=new Map();for(const entry of files.values())counts.set(entry.chat,(counts.get(entry.chat)??0)+1);
     return [...counts.values()].some(count=>count>cap.maxPerChat)?unknown('legacy_quota'):{...empty('legacy'),files,legacyDigest:digest(data)};
   }
-  if(options.expectedCheckpoint&&checkpoint.digest!==options.expectedCheckpoint)return unknown('checkpoint_changed');
   let current=data?snapshotState(data,checkpoint,cap):null;
   if(current?.ok)return current;
   // Backups only establish the checkpoint's exact snapshot, never an older generation that could omit recent taint.
@@ -124,12 +125,19 @@ export function markTaintFileStoreUnknown(file,{reason='untracked_provenance',no
 }
 export function taintFileTargetsKnown(state,{paths=[],search=false,hashes=[],normalized=false}={}){
   if(state?.unknownAll!==false||!Array.isArray(paths)||!Array.isArray(hashes)||hashes.some(hash=>state.unknownHashes.has(hash)))return false;
-  try{return paths.every(path=>{const target=normalized?String(path).replaceAll('\\','/').toLowerCase():canonicalPath(path);return ![...state.unknownPaths].some(unknownPath=>target===unknownPath||search&&pathWithin(target,unknownPath));});}catch{return false;}
+  const foldPath=path=>String(path).replaceAll('\\','/').toLowerCase();
+  try{
+    const unknownPaths=normalized?Array.from(state.unknownPaths,foldPath):[...state.unknownPaths];
+    return paths.every(path=>{
+      const target=normalized?foldPath(path):canonicalPath(path);
+      return !unknownPaths.some(unknownPath=>target===unknownPath||search&&pathWithin(target,unknownPath));
+    });
+  }catch{return false;}
 }
 
 function atomicJSON(file,value,cap){
   const bytes=Buffer.from(JSON.stringify(value)+'\n');if(bytes.length>cap.maxBytes)throw new Error('snapshot_too_large');
-  for(const target of [file,dirname(file)])try{const info=lstatSync(target);if(info.isSymbolicLink()||info.st_file_attributes&0x400)throw new Error('link');}catch(error){if(error.code!=='ENOENT')throw error;}
+  for(const target of [file,dirname(file)])try{if(lstatSync(target).isSymbolicLink())throw new Error('link');}catch(error){if(error.code!=='ENOENT')throw error;}
   mkdirSync(dirname(file),{recursive:true});const pending=file+'.tmp-'+randomUUID();let fd;
   try{fd=openSync(pending,'wx',0o600);let offset=0;while(offset<bytes.length)offset+=writeSync(fd,bytes,offset,bytes.length-offset);fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(pending,file);}
   finally{if(fd!==undefined)closeSync(fd);try{unlinkSync(pending);}catch{}}
@@ -177,7 +185,7 @@ function artifactFact(path,hashMax){
     const api=/^[a-z]:[\\/]/i.test(path)?win32:posix;
     for(let target=path,depth=0;;depth++){
       if(depth>128)return uncertain();
-      try{const info=lstatSync(target);if(info.isSymbolicLink()||info.st_file_attributes&0x400)return uncertain();}catch(error){if(!['ENOENT','ENOTDIR'].includes(error.code))return uncertain();}
+      try{if(lstatSync(target).isSymbolicLink())return uncertain();}catch(error){if(!['ENOENT','ENOTDIR'].includes(error.code))return uncertain();}
       const parent=api.dirname(target);if(parent===target)break;target=parent;
     }
     let before;try{before=lstatSync(path);}catch(error){return ['ENOENT','ENOTDIR'].includes(error.code)?{missing:true,bytesRead:0}:uncertain();}

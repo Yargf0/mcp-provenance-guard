@@ -68,7 +68,7 @@ test('stdio example completes the MCP handshake and fails closed on untrusted re
   assert.deepEqual((await mcp.initialize(latestVersion)).result, {
     protocolVersion: latestVersion,
     capabilities: { tools: {} },
-    serverInfo: { name: 'mcp-provenance-guard', version: '0.1.0' },
+    serverInfo: { name: 'mcp-provenance-guard', version: '0.1.1' },
   });
   assert.equal((await mcp.request('tools/list')).error.code, -32002);
   mcp.initialized();
@@ -90,7 +90,9 @@ test('stdio example completes the MCP handshake and fails closed on untrusted re
 
   assert.equal((await mcp.request('tools/call', { name: 'send_report', arguments: [] })).error.code, -32602);
   assert.equal((await mcp.call('send_report', { body: 'Missing recipient' })).result.isError, true);
-  assertRefusal(await mcp.call('unknown_tool', {}), 'deny', 'UNENROLLED_TOOL');
+  const unknown = await mcp.call('unknown_tool', {});
+  assert.deepEqual(unknown.error, { code: -32602, message: 'Invalid params' });
+  assert.equal(unknown.result, undefined);
   const note = (await mcp.call('read_demo_note')).result;
   assert.equal(note.isError, false);
   assert.equal(note.structuredContent.recipient, noteRecipient);

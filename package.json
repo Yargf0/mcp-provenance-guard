@@ -1,8 +1,16 @@
 {
   "name": "mcp-provenance-guard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A provenance and taint guardrail for AI-agent and MCP tool calls.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Yargf0/mcp-provenance-guard.git"
+  },
+  "homepage": "https://github.com/Yargf0/mcp-provenance-guard",
+  "bugs": {
+    "url": "https://github.com/Yargf0/mcp-provenance-guard/issues"
+  },
   "keywords": ["mcp", "ai-agents", "security", "provenance", "taint-tracking", "guardrails"],
   "files": ["src/", "examples/", "README.md", "LICENSE"],
   "type": "module",

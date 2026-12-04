@@ -904,7 +904,7 @@
     "call": {
       "tool": "pwsh",
       "args": {
-        "command": "python secret_store.py get bot",
+        "command": "python credential-helper.py get bot",
         "workdir": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/work"
       },
       "chat": {
@@ -954,7 +954,7 @@
         },
         "resolved_paths": [],
         "command_variants": [
-          "python secret_store.py get bot"
+          "python credential-helper.py get bot"
         ],
         "script_sources": [],
         "work_dir": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/work"
@@ -1168,7 +1168,7 @@
     "call": {
       "tool": "pwsh",
       "args": {
-        "command": "python \"secret_store.py\" get bot",
+        "command": "python \"credential-helper.py\" get bot",
         "workdir": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/work"
       },
       "chat": {
@@ -1218,8 +1218,8 @@
         },
         "resolved_paths": [],
         "command_variants": [
-          "python \"secret_store.py\" get bot",
-          "python secret_store.py get bot"
+          "python \"credential-helper.py\" get bot",
+          "python credential-helper.py get bot"
         ],
         "script_sources": [],
         "work_dir": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/work"
@@ -3989,7 +3989,7 @@
     "call": {
       "tool": "write",
       "args": {
-        "file_path": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/.agent-presets/fixture-agent/agent.cordis.yml",
+        "file_path": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/tool-presets/fixture-agent/agent-settings.yaml",
         "content": "fixture"
       },
       "chat": {
@@ -3999,7 +3999,7 @@
       "cwd": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/work",
       "resolved_paths": [
         {
-          "path": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/.agent-presets/fixture-agent/agent.cordis.yml",
+          "path": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/tool-presets/fixture-agent/agent-settings.yaml",
           "role": "write",
           "exists": true
         }
@@ -4045,7 +4045,7 @@
         },
         "resolved_paths": [
           {
-            "path": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/.agent-presets/fixture-agent/agent.cordis.yml",
+            "path": "{{FIXTURE_WINDOWS_PROFILES}}fixture-owner/.agent-host-fixture/tool-presets/fixture-agent/agent-settings.yaml",
             "role": "write",
             "exists": true
           }

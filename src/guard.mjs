@@ -266,8 +266,9 @@ export function createGuard(config = createHostConfig(), options = {}) {
         if (core.decision === 'deny') return core;
         if (call.confirmation?.status === 'denied') return deny('CONFIRMATION_DENIED', 'The host declined this call.');
         if (core.decision === 'ask') return core;
-        if (tool.requiredFacts.some(fact => !factPresent(call.state, fact))) {
-          return deny('MISSING_REQUIRED_FACT', 'A required host fact is missing.');
+        const missingFact = tool.requiredFacts.find(fact => !factPresent(call.state, fact));
+        if (missingFact !== undefined) {
+          return deny('MISSING_REQUIRED_FACT', `Required host fact is missing: ${missingFact}.`);
         }
         if ((tool.consequentialArgs.length || tool.requiredFacts.length) && call.origins === null) {
           return deny('MISSING_ORIGINS', 'The host did not supply an argument origin map.');

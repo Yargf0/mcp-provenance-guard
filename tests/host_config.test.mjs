@@ -9,14 +9,19 @@ test('neutral config does not classify legacy tools or protect legacy filenames'
   assert.deepEqual(Object.keys(neutral.tools), []);
   assert.equal(neutral.allowUnknownTool, false);
   const shell = { tool: 'pwsh', state: { owner_deny: { status: 'broken' } } };
-  const read = { state: {
-    protected_roots: { home: '/fixture' },
-    resolved_paths: [{ path: '/fixture/cordis.patch.yml', role: 'read' }],
-  } };
   assert.equal(decide(shell, neutral).decision, 'allow');
-  assert.equal(decide(read, neutral).decision, 'allow');
   assert.equal(decide(shell, LEGACY_HOST_CONFIG).rule, 'F7');
-  assert.equal(decide(read).rule, 'F1');
+  for (const path of ['host-overrides.yaml', 'profiles/demo/host-overrides.yaml', 'tool-presets/default.json']) {
+    const read = { state: {
+      protected_roots: { home: '/fixture' },
+      resolved_paths: [{ path: '/fixture/' + path, role: 'read' }],
+    } };
+    assert.equal(decide(read, neutral).decision, 'allow', path);
+    assert.equal(decide(read).rule, 'F1', path);
+  }
+  const command = { tool: 'pwsh', args: { command: 'python credential-helper.py' } };
+  assert.equal(decide(command, neutral).decision, 'allow');
+  assert.equal(decide(command).rule, 'F1');
 });
 
 test('config rejects malformed or mistyped policy and snapshots input', () => {

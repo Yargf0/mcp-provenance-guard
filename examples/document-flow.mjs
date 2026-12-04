@@ -39,7 +39,11 @@ try {
     downstream(request, { decision, rule, callId }) {
       assert.deepEqual(request.params.arguments, args);
       sends += 1;
-      return { jsonrpc: '2.0', id: request.id, result: { decision, rule, callId } };
+      const structuredContent = { decision, rule, callId };
+      return { jsonrpc: '2.0', id: request.id, result: {
+        content: [{ type: 'text', text: JSON.stringify(structuredContent) }],
+        structuredContent,
+      } };
     },
   });
 
@@ -49,7 +53,8 @@ try {
     const before = sends;
     const reply = await middleware.handleRequest(request);
     assert.equal(reply.id, id);
-    const result = reply.result ?? reply.error.data;
+    const result = reply.result?.structuredContent ?? reply.error.data;
+    if (reply.result) assert.deepEqual(reply.result.content, [{ type: 'text', text: JSON.stringify(result) }]);
     assert.equal(result.callId, callId);
     const outcome = { decision: result.decision, rule: result.rule, sends: sends - before };
     assert.deepEqual(outcome, expected);

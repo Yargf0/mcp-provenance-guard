@@ -43,10 +43,13 @@ test('strict guard accepts the documented host aliases and denies missing facts 
   const guard = createGuard(config);
   const { callId, session, state, ...call } = envelope();
   assert.equal(guard.checkToolCall({ ...call, call_id: callId, sessionId: session, effects: state }).decision, 'allow');
-  assert.equal(guard.checkToolCall(envelope({ state: {} })).rule, 'MISSING_REQUIRED_FACT');
+  const missing = guard.checkToolCall(envelope({ state: {} }));
+  assert.equal(missing.rule, 'MISSING_REQUIRED_FACT');
+  assert.match(missing.reason, /authorization\.checked/);
   const unchecked = guard.checkToolCall(envelope({ state: { authorization: { checked: false } } }));
   assert.equal(unchecked.decision, 'deny');
   assert.equal(unchecked.rule, 'MISSING_REQUIRED_FACT');
+  assert.match(unchecked.reason, /authorization\.checked/);
   assert.equal(guard.checkToolCall(envelope({ origins: null })).rule, 'MISSING_ORIGINS');
   const { origins, ...withoutOrigins } = envelope();
   assert.equal(guard.checkToolCall(withoutOrigins).decision, 'deny');

@@ -104,7 +104,7 @@ export function createMcpStdioServer({ input, output, trustedUserRecipient } = {
       case 'tools/call': {
         if (phase !== 'ready') return rpcError(id, -32002, 'Server not initialized');
         const { name, arguments: args = {} } = params ?? {};
-        if (typeof name !== 'string' || !plain(args)) return rpcError(id, -32602, 'Invalid params');
+        if (!tools.some(tool => tool.name === name) || !plain(args)) return rpcError(id, -32602, 'Invalid params');
         if (name === 'send_report' && (typeof args.recipient !== 'string' || !args.recipient.trim() ||
             typeof args.body !== 'string' || Object.keys(args).length !== 2)) {
           return rpcResult(id, toolResult('Provide a non-empty recipient and a string body.', { rule: 'INVALID_TOOL_INPUT' }, true));
