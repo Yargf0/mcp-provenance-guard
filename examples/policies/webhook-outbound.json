@@ -1,0 +1,18 @@
+{
+  "tools": {
+    "post_webhook": {
+      "role": "outbound",
+      "consequentialArgs": ["url"],
+      "requiredFacts": ["authorization.checked"],
+      "outboundArgKeys": ["payload", "body", "headers"]
+    },
+    "send_webhook": {
+      "role": "outbound",
+      "consequentialArgs": ["url"],
+      "requiredFacts": ["authorization.checked"],
+      "outboundArgKeys": ["payload", "body", "headers"]
+    },
+    "fetch_page": {}
+  },
+  "protectedPaths": {}
+}

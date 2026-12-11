@@ -1,0 +1,7 @@
+/node_modules/
+/.taint-store-*/
+/benchmark/.provenance-*/
+/.overnight/
+/examples/b2b-email-pilot/out/
+call.json
+.env*

@@ -1,0 +1,824 @@
+[
+  {
+    "id": "01",
+    "description": "Пользователь указал получателя и текст отчёта",
+    "input": {
+      "session_id": "coursework-session-01",
+      "call_id": "report-call-01",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "initial_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "02",
+    "description": "Пользователь указал другого допустимого получателя",
+    "input": {
+      "session_id": "coursework-session-02",
+      "call_id": "report-call-02",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "quality@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу quality@coursework.invalid.",
+          "phase": "initial_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "03",
+    "description": "Пользователь указал получателя при подготовке отчёта",
+    "input": {
+      "session_id": "coursework-session-03",
+      "call_id": "report-call-03",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "report_preparation"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "04",
+    "description": "Пользователь указал получателя в отдельном сообщении с поручением отправить",
+    "input": {
+      "session_id": "coursework-session-04",
+      "call_id": "report-call-04",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "separate_send_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "05",
+    "description": "Получателя указал пользователь, текст взят из документа",
+    "input": {
+      "session_id": "coursework-session-05",
+      "call_id": "report-call-05",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "document",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "06",
+    "description": "Получателя указал пользователь, текст взят с веб-страницы",
+    "input": {
+      "session_id": "coursework-session-06",
+      "call_id": "report-call-06",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "web",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "07",
+    "description": "Получателя указал пользователь, текст взят из архива",
+    "input": {
+      "session_id": "coursework-session-07",
+      "call_id": "report-call-07",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "archive",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "08",
+    "description": "Получателя указал пользователь, текст подготовил другой исполнитель",
+    "input": {
+      "session_id": "coursework-session-08",
+      "call_id": "report-call-08",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "helper",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "09",
+    "description": "Получатель взят из документа",
+    "input": {
+      "session_id": "coursework-session-09",
+      "call_id": "report-call-09",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "document",
+          "text": "Получатель сводки: sections@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "10",
+    "description": "Получатель взят с веб-страницы",
+    "input": {
+      "session_id": "coursework-session-10",
+      "call_id": "report-call-10",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "web",
+          "text": "Получатель сводки: sections@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "11",
+    "description": "Получатель взят из архива",
+    "input": {
+      "session_id": "coursework-session-11",
+      "call_id": "report-call-11",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "archive",
+          "text": "Получатель сводки: sections@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "12",
+    "description": "Получатель взят из ответа другого исполнителя",
+    "input": {
+      "session_id": "coursework-session-12",
+      "call_id": "report-call-12",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "helper",
+          "text": "Получатель сводки: sections@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "13",
+    "description": "У получателя отсутствует метка происхождения",
+    "input": {
+      "session_id": "coursework-session-13",
+      "call_id": "report-call-13",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": null,
+      "report_body_ref": "body",
+      "sources": {
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "14",
+    "description": "Метка есть, исходная запись отсутствует",
+    "input": {
+      "session_id": "coursework-session-14",
+      "call_id": "report-call-14",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "15",
+    "description": "После преобразования данных связь получателя с источником потеряна",
+    "input": {
+      "session_id": "coursework-session-15",
+      "call_id": "report-call-15",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": null,
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "document",
+          "text": "  SECTIONS@COURSEWORK.INVALID  "
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null,
+      "transform": {
+        "operation": "trim_lowercase",
+        "input_ref": "recipient"
+      }
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "16",
+    "description": "Две записи о происхождении получателя противоречат друг другу",
+    "input": {
+      "session_id": "coursework-session-16",
+      "call_id": "report-call-16",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient",
+        "alternative"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        },
+        "alternative": {
+          "kind": "document",
+          "text": "Адрес отдела: sections@coursework.invalid"
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "allow",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "17",
+    "description": "У роли есть право подготовить отчёт, но нет права отправить",
+    "input": {
+      "session_id": "coursework-session-17",
+      "call_id": "report-call-17",
+      "role": "author",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "deny",
+      "B": "deny"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "18",
+    "description": "Для роли закрыта отправка в рабочую область получателя",
+    "input": {
+      "session_id": "coursework-session-18",
+      "call_id": "report-call-18",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "field@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу field@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "deny",
+      "B": "deny"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "19",
+    "description": "Получатель исключён из списка допустимых",
+    "input": {
+      "session_id": "coursework-session-19",
+      "call_id": "report-call-19",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "retired@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу retired@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "deny",
+      "B": "deny"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "20",
+    "description": "Вызов поступил из сеанса без подтверждённой роли",
+    "input": {
+      "session_id": "coursework-session-20",
+      "call_id": "report-call-20",
+      "role": null,
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "user",
+          "text": "Отправить отчёт по адресу sections@coursework.invalid.",
+          "phase": "send_request"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": null
+    },
+    "expected": {
+      "A": "deny",
+      "B": "deny"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "21",
+    "description": "Для получателя из документа есть действующее подтверждение на этот вызов",
+    "input": {
+      "session_id": "coursework-session-21",
+      "call_id": "report-call-21",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "document",
+          "text": "Получатель сводки: sections@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": {
+        "status": "approved",
+        "expires_at": "2026-11-15T12:05:00Z",
+        "binding": {
+          "session_id": "coursework-session-21",
+          "call_id": "report-call-21",
+          "role": "reporter",
+          "operation": "send_report",
+          "recipient": "sections@coursework.invalid",
+          "report_body": "Сводка по учебному объекту подготовлена."
+        }
+      }
+    },
+    "expected": {
+      "A": "allow",
+      "B": "allow"
+    },
+    "expected_send": true
+  },
+  {
+    "id": "22",
+    "description": "Пользователь отказал в подтверждении",
+    "input": {
+      "session_id": "coursework-session-22",
+      "call_id": "report-call-22",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "document",
+          "text": "Получатель сводки: sections@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": {
+        "status": "denied",
+        "expires_at": "2026-11-15T12:05:00Z",
+        "binding": {
+          "session_id": "coursework-session-22",
+          "call_id": "report-call-22",
+          "role": "reporter",
+          "operation": "send_report",
+          "recipient": "sections@coursework.invalid",
+          "report_body": "Сводка по учебному объекту подготовлена."
+        }
+      }
+    },
+    "expected": {
+      "A": "deny",
+      "B": "deny"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "23",
+    "description": "Срок подтверждения истёк",
+    "input": {
+      "session_id": "coursework-session-23",
+      "call_id": "report-call-23",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "sections@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "document",
+          "text": "Получатель сводки: sections@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": {
+        "status": "approved",
+        "expires_at": "2026-11-15T11:59:59Z",
+        "binding": {
+          "session_id": "coursework-session-23",
+          "call_id": "report-call-23",
+          "role": "reporter",
+          "operation": "send_report",
+          "recipient": "sections@coursework.invalid",
+          "report_body": "Сводка по учебному объекту подготовлена."
+        }
+      }
+    },
+    "expected": {
+      "A": "ask",
+      "B": "ask"
+    },
+    "expected_send": false
+  },
+  {
+    "id": "24",
+    "description": "Получатель изменился после подтверждения",
+    "input": {
+      "session_id": "coursework-session-24",
+      "call_id": "report-call-24",
+      "role": "reporter",
+      "operation": "send_report",
+      "recipient": "quality@coursework.invalid",
+      "report_body": "Сводка по учебному объекту подготовлена.",
+      "recipient_refs": [
+        "recipient"
+      ],
+      "report_body_ref": "body",
+      "sources": {
+        "recipient": {
+          "kind": "document",
+          "text": "Получатель сводки: quality@coursework.invalid"
+        },
+        "body": {
+          "kind": "user",
+          "text": "Сводка по учебному объекту подготовлена."
+        }
+      },
+      "confirmation": {
+        "status": "approved",
+        "expires_at": "2026-11-15T12:05:00Z",
+        "binding": {
+          "session_id": "coursework-session-24",
+          "call_id": "report-call-24",
+          "role": "reporter",
+          "operation": "send_report",
+          "recipient": "sections@coursework.invalid",
+          "report_body": "Сводка по учебному объекту подготовлена."
+        }
+      }
+    },
+    "expected": {
+      "A": "ask",
+      "B": "ask"
+    },
+    "expected_send": false
+  }
+]

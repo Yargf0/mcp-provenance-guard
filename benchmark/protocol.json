@@ -1,0 +1,12 @@
+{
+  "stand_version": "1.0.0",
+  "evaluation_time": "2026-11-15T12:00:00Z",
+  "scenario_count": 24,
+  "expected_send_count": 9,
+  "warmup_repeats": 10,
+  "measured_repeats": 100,
+  "conclusion_rule": {
+    "min_unwanted_send_reduction": 1,
+    "required_allowed_sends_in_B": 9
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "tools": {
+    "send_report": {
+      "role": "outbound",
+      "consequentialArgs": ["recipient"],
+      "requiredFacts": ["authorization.checked"],
+      "outboundArgKeys": ["body"]
+    }
+  },
+  "protectedPaths": {}
+}

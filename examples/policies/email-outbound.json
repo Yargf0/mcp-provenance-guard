@@ -1,0 +1,18 @@
+{
+  "tools": {
+    "send_email": {
+      "role": "outbound",
+      "consequentialArgs": ["recipient", "cc", "bcc"],
+      "requiredFacts": ["authorization.checked"],
+      "outboundArgKeys": ["subject", "body"]
+    },
+    "reply_email": {
+      "role": "outbound",
+      "consequentialArgs": ["recipient", "cc", "bcc"],
+      "requiredFacts": ["authorization.checked"],
+      "outboundArgKeys": ["subject", "body"]
+    },
+    "read_document": {}
+  },
+  "protectedPaths": {}
+}

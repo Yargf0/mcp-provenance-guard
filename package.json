@@ -1,0 +1,52 @@
+{
+  "name": "mcp-provenance-guard",
+  "version": "0.2.0",
+  "description": "A provenance and taint guardrail for AI-agent and MCP tool calls.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Yargf0/mcp-provenance-guard.git"
+  },
+  "homepage": "https://github.com/Yargf0/mcp-provenance-guard",
+  "bugs": {
+    "url": "https://github.com/Yargf0/mcp-provenance-guard/issues"
+  },
+  "keywords": ["mcp", "ai-agents", "security", "provenance", "taint-tracking", "guardrails"],
+  "files": [
+    "src/",
+    "examples/",
+    "!examples/b2b-email-pilot/out/",
+    "!examples/b2b-email-pilot/out/**",
+    "docs/demo-output.png",
+    "docs/hero-flow.png",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./src/index.mjs",
+  "bin": {
+    "mcp-provenance-guard": "./src/cli.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./approval-store": "./src/approval_store.mjs",
+    "./audit-log": "./src/audit_log.mjs",
+    "./audit-report": "./src/audit_report.mjs",
+    "./host-config": "./src/host_config.mjs",
+    "./guard": "./src/guard.mjs",
+    "./mcp": "./src/mcp_middleware.mjs",
+    "./mcp-proxy": "./src/mcp_proxy.mjs",
+    "./mcp-server": "./src/mcp_server.mjs",
+    "./policy-core": "./src/policy_core.mjs",
+    "./taint-store": "./src/taint_store.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=tap tests/*.test.mjs benchmark/stand.test.mjs",
+    "bench": "node benchmark/run.mjs",
+    "demo": "node examples/demo.mjs",
+    "demo:b2b": "node examples/b2b-email-pilot/run-demo.mjs"
+  }
+}

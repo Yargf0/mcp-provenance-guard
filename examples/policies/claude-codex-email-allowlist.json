@@ -1,0 +1,13 @@
+{
+  "tools": {
+    "send_email": {
+      "role": "outbound",
+      "consequentialArgs": ["recipient", "cc", "bcc"],
+      "argAllowlist": {
+        "recipient": { "emails": ["finance@acme.com"], "domains": ["acme.com"] },
+        "cc": { "domains": ["acme.com"], "optional": true },
+        "bcc": { "domains": ["acme.com"], "optional": true }
+      }
+    }
+  }
+}
